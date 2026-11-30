@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ArrowLeft, ChevronDown, ChevronRight, Search, X } from "lucide-react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { useController, useForm } from "react-hook-form";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { BottomSheet } from "@/components/bottom-sheet";
 import { ActionButton } from "@/components/action-button";
@@ -137,7 +138,22 @@ function LeaguePlayers({ tournament, canManage, onAction }: Props) {
   const base = `/leagues/${tournament.leagueId}`;
   const path = tournamentPath(tournament.leagueId, tournament.id);
   const draft = canManage && tournament.status === "draft";
-  const query = useSetupList<Player>(`${base}/players`);
+  const { control } = useForm({ defaultValues: { search: "" } });
+  const {
+    field: { ref: inputRef, value: searchValue, onChange: changeSearch, onBlur },
+  } = useController({ control, name: "search" });
+  const search = searchValue.trim();
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const timeout = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timeout);
+  }, [search]);
+  const waitingForSearch = search !== "" && search !== debouncedSearch;
+  const query = useSetupList<Player>(
+    `${base}/players`,
+    !waitingForSearch,
+    search && debouncedSearch ? { search: debouncedSearch } : undefined,
+  );
   const enrolledQuery = useSetupList<Team>(`${path}/teams`, draft);
   const players = query.data?.pages.flatMap((page) => page.data) ?? [];
   const enrolled = enrolledQuery.data?.pages.flatMap((page) => page.data) ?? [];
@@ -183,13 +199,40 @@ function LeaguePlayers({ tournament, canManage, onAction }: Props) {
       <SectionHeading action="+ Add player" onPress={() => editPlayer()}>
         League players
       </SectionHeading>
+      <View style={styles.search}>
+        <Search size={18} color={theme.colors.textMuted} />
+        <TextInput
+          ref={inputRef}
+          value={searchValue}
+          onChangeText={changeSearch}
+          onBlur={onBlur}
+          accessibilityLabel="Search players by name"
+          placeholder="Search players"
+          placeholderTextColor={theme.colors.textMuted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          maxLength={50}
+          style={styles.searchInput}
+        />
+        {searchValue ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear player search"
+            onPress={() => changeSearch("")}
+            style={styles.clearSearch}
+          >
+            <X size={18} color={theme.colors.textMuted} />
+          </Pressable>
+        ) : null}
+      </View>
       {draft && enrolledQuery.error ? (
         <QueryState
           error={enrolledQuery.error}
           retry={() => void enrolledQuery.refetch()}
         />
       ) : null}
-      {players.map((player) => {
+      {(waitingForSearch ? [] : players).map((player) => {
         const expanded = expandedId === player.id;
         return (
           <Card key={player.id} style={styles.item}>
@@ -221,11 +264,15 @@ function LeaguePlayers({ tournament, canManage, onAction }: Props) {
           </Card>
         );
       })}
-      <PageState
-        query={query}
-        empty="No league players yet."
-        more="More players"
-      />
+      {waitingForSearch ? (
+        <QueryState loading />
+      ) : (
+        <PageState
+          query={query}
+          empty={search ? "No players match your search." : "No league players yet."}
+          more="More players"
+        />
+      )}
       {draft && enrolledQuery.hasNextPage ? (
         <ActionButton
           variant="secondary"
@@ -326,7 +373,7 @@ export function TournamentTeamScreen() {
 
 function TeamRoster({ path, teamId }: { path: string; teamId: string }) {
   const detail = useTournamentTeam(`${path}/teams/${teamId}`);
-  const query = useSetupList<Registration>(`${path}/players`, true, teamId);
+  const query = useSetupList<Registration>(`${path}/players`, true, { teamId });
   const team = detail.data;
   const editable = Boolean(team?.canEditRoster && !detail.error);
   const teamsQuery = useSetupList<Team>(`${path}/teams`, editable);
@@ -516,6 +563,31 @@ function DirectoryRow({
 const styles = StyleSheet.create({
   detailPage: { width: "100%", maxWidth: 640, alignSelf: "center" },
   list: { gap: 10 },
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: theme.size.input,
+    paddingLeft: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.secondaryBorder,
+    borderRadius: theme.radius.field,
+    backgroundColor: theme.colors.surface,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: theme.size.input,
+    paddingRight: 12,
+    color: theme.colors.text,
+    fontFamily: theme.fonts.body,
+    fontSize: 16,
+  },
+  clearSearch: {
+    alignItems: "center",
+    justifyContent: "center",
+    width: theme.size.touchTarget,
+    height: theme.size.touchTarget,
+  },
   item: { padding: 0 },
   row: {
     minHeight: 62,

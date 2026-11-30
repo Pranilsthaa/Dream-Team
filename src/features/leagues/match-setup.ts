@@ -17,14 +17,18 @@ export function tournamentPath(leagueId: string, tournamentId: string) {
   return `/leagues/${leagueId}/tournaments/${tournamentId}`;
 }
 
-export function useSetupList<T>(path: string, enabled = true, teamId?: string) {
+export function useSetupList<T>(
+  path: string,
+  enabled = true,
+  filters?: { teamId?: string; search?: string },
+) {
   const { session } = useAuth();
   return useInfiniteQuery({
-    queryKey: ["match-setup", session.user?.id, path, teamId],
+    queryKey: ["match-setup", session.user?.id, path, filters],
     enabled: enabled && session.status === "signed-in",
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) =>
-      (await apiClient.get<Page<T>>(path, { params: { page: pageParam, teamId }, signal })).data,
+      (await apiClient.get<Page<T>>(path, { params: { page: pageParam, ...filters }, signal })).data,
     getNextPageParam: (last) => last.data.length === last.pageSize ? last.page + 1 : undefined,
   });
 }

@@ -239,6 +239,7 @@ export function MatchCentreTabScroll({
   return (
     <ScrollView
       ref={scrollRef}
+      keyboardShouldPersistTaps="handled"
       style={shared.screen}
       contentContainerStyle={[
         styles.scrollContent,
