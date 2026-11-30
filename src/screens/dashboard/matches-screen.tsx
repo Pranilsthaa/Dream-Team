@@ -2,7 +2,7 @@ import { theme } from "@/constants/theme";
 import { ActionButton } from "@/components/action-button";
 import { usePublicSchedule, type Fixture, type ScheduleFilter } from "@/features/leagues/schedule";
 import { useSpectatorTournament } from "@/features/leagues/spectator";
-import { useIsFocused } from "expo-router";
+import { Link, useIsFocused } from "expo-router";
 import { useState } from "react";
 import {
   Pressable,
@@ -121,50 +121,67 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
         {Array.from(groups, ([day, fixtures]) => (
           <View key={day} style={styles.list}>
             <Text accessibilityRole="header" style={shared.cardTitle}>{day}</Text>
-            {fixtures.map((match) => (
-              <Card key={match.id}>
-                <View style={styles.match}>
-                  <View style={styles.team}>
-                    <View
-                      style={[styles.teamBadge, { backgroundColor: "#2f6bff" }]}
-                    >
-                      <Text style={styles.teamInitial}>
-                        {match.team1.code || match.team1.name.slice(0, 1)}
+            {fixtures.map((match) => {
+              const canOpen = match.status === "live" ||
+                (match.status === "completed" && match.hasScorecard);
+              const card = (
+                  <Card>
+                    <View style={styles.match}>
+                      <View style={styles.team}>
+                        <View
+                          style={[styles.teamBadge, { backgroundColor: "#2f6bff" }]}
+                        >
+                          <Text style={styles.teamInitial}>
+                            {match.team1.code || match.team1.name.slice(0, 1)}
+                          </Text>
+                        </View>
+                        <Text style={styles.teamName}>{match.team1.name}</Text>
+                      </View>
+                      <View style={styles.middle}>
+                        <Text style={styles.versus}>v</Text>
+                        <Text
+                          style={[
+                            styles.status,
+                            match.status === "live" && styles.live,
+                          ]}
+                        >
+                          {statuses[match.status]}
+                        </Text>
+                      </View>
+                      <View style={styles.team}>
+                        <View
+                          style={[styles.teamBadge, { backgroundColor: "#d96828" }]}
+                        >
+                          <Text style={styles.teamInitial}>
+                            {match.team2.code || match.team2.name.slice(0, 1)}
+                          </Text>
+                        </View>
+                        <Text style={styles.teamName}>{match.team2.name}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.footer}>
+                      <Text style={shared.body}>Match {match.matchNumber}</Text>
+                      <Text style={styles.date}>
+                        {timeFormat.format(new Date(match.date))}
                       </Text>
                     </View>
-                    <Text style={styles.teamName}>{match.team1.name}</Text>
-                  </View>
-                  <View style={styles.middle}>
-                    <Text style={styles.versus}>v</Text>
-                    <Text
-                      style={[
-                        styles.status,
-                        match.status === "live" && styles.live,
-                      ]}
-                    >
-                      {statuses[match.status]}
-                    </Text>
-                  </View>
-                  <View style={styles.team}>
-                    <View
-                      style={[styles.teamBadge, { backgroundColor: "#d96828" }]}
-                    >
-                      <Text style={styles.teamInitial}>
-                        {match.team2.code || match.team2.name.slice(0, 1)}
-                      </Text>
-                    </View>
-                    <Text style={styles.teamName}>{match.team2.name}</Text>
-                  </View>
-                </View>
-                <View style={styles.footer}>
-                  <Text style={shared.body}>Match {match.matchNumber}</Text>
-                  <Text style={styles.date}>
-                    {timeFormat.format(new Date(match.date))}
-                  </Text>
-                </View>
-                <Text style={shared.body}>{match.venue}</Text>
-              </Card>
-            ))}
+                    <Text style={shared.body}>{match.venue}</Text>
+                  </Card>
+              );
+              return canOpen ? (
+                <Link
+                  key={match.id}
+                  href={{ pathname: "/match-scorecard", params: { tournamentId, fixtureId: match.id } }}
+                  asChild
+                >
+                  <Pressable accessibilityLabel={`View scorecard, ${match.team1.name} vs ${match.team2.name}`}>
+                    {card}
+                  </Pressable>
+                </Link>
+              ) : (
+                <View key={match.id}>{card}</View>
+              );
+            })}
           </View>
         ))}
         {query.hasNextPage ? (

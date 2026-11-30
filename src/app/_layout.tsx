@@ -83,6 +83,7 @@ function AuthNavigator() {
           options={{ animation: "ios_from_right" }}
         />
         <Stack.Screen name="score-match" />
+        <Stack.Screen name="match-scorecard" options={{ ...secondaryHeader, title: "Scorecard" }} />
       </Stack.Protected>
     </Stack>
   );

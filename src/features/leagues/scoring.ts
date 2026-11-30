@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "@/lib/api/api-error";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, publicApiClient } from "@/lib/api/client";
 import { useAuth } from "@/providers/auth-provider";
+import type { Fixture } from "./schedule";
 import { tournamentPath } from "./match-setup";
 
 export const extras = [
@@ -89,16 +90,47 @@ type OfficialResult = {
   winnerTeamId: string | null;
 };
 
-export type StaffScorecard = {
+type ScorecardData = {
   fixtureId: string;
-  version: number;
   overs: number;
-  status: string;
-  correcting: boolean;
+  status: Fixture["status"];
   official: OfficialResult | null;
   innings: Innings[];
   players: PlayerStats[];
 };
+
+export type StaffScorecard = ScorecardData & {
+  version: number;
+  correcting: boolean;
+};
+
+type PublicScorecard = ScorecardData & Pick<Fixture, "team1" | "team2">;
+
+export function usePublicScorecard(tournamentId: string, fixtureId: string, focused: boolean) {
+  return useQuery<PublicScorecard | null>({
+    queryKey: ["public-scorecard", tournamentId, fixtureId],
+    enabled: focused,
+    staleTime: 0,
+    refetchInterval: (query) => {
+      const card = query.state.data;
+      return focused && (card === null || card?.status === "live") ? 10_000 : false;
+    },
+    queryFn: async ({ signal }) => {
+      try {
+        const { data } = await publicApiClient.get<PublicScorecard>(
+          `/tournaments/${tournamentId}/fixtures/${fixtureId}/scorecard`,
+          { signal },
+        );
+        return data;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404 && error.message === "Scorecard has not been set up") {
+          return null;
+        }
+        throw error;
+      }
+    },
+  });
+}
 
 export type ScoringAction =
   | { kind: "innings"; teamId: string; strikerId: string; nonStrikerId: string }

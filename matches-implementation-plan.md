@@ -1,6 +1,6 @@
 # Fantasy and Matches tabs
 
-Checkpoint 1 is implemented and verified against local PostgreSQL. Checkpoints 2 and 3 are implemented. Checkpoint 4 is next. Pause for review after each checkpoint.
+Checkpoint 1 is implemented and verified against local PostgreSQL. Checkpoints 2 through 4 are implemented. Pause for review after each checkpoint.
 
 ## Starting point before checkpoint 1
 
