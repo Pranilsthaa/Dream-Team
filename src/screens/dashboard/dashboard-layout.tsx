@@ -2,6 +2,7 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
 import { useLeagues } from "@/features/leagues/hooks";
 import { useAuth } from "@/providers/auth-provider";
+import { TournamentPicker } from "./tournament-picker";
 import { router } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { StatusBar } from "expo-status-bar";
@@ -13,10 +14,8 @@ import { DashboardIcon, type IconName } from "./icon";
 import { Card, dashboardStyles as shared } from "./ui";
 
 const tabs: { route: string; label: string; icon: IconName }[] = [
-  { route: "home", label: "Home", icon: "home" },
-  { route: "squad", label: "Squad", icon: "squad" },
+  { route: "home", label: "Fantasy", icon: "home" },
   { route: "matches", label: "Matches", icon: "matches" },
-  { route: "leagues", label: "Leagues", icon: "leagues" },
 ];
 
 export function DashboardLayout() {
@@ -65,6 +64,7 @@ export function DashboardLayout() {
             <View style={styles.notificationDot} />
           </Pressable>
         </View>
+        <TournamentPicker />
         <Tabs
           screenOptions={{
             headerShown: false,

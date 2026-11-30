@@ -1,5 +1,5 @@
 import { useAuth } from "@/providers/auth-provider";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { create } from "zustand";
 import { leagueApi } from "./api";
 
@@ -60,10 +60,4 @@ export function useSelectedTournament(leagueId?: string) {
       tournaments.find((tournament) => tournament.id === id) ?? tournaments[0],
     select,
   };
-}
-export function useMatches() {
-  return useQuery({
-    queryKey: ["matches"],
-    queryFn: ({ signal }) => leagueApi.matches(signal),
-  });
 }

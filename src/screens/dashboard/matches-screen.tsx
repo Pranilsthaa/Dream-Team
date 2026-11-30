@@ -1,5 +1,8 @@
 import { theme } from "@/constants/theme";
-import { useMatches } from "@/features/leagues/hooks";
+import { ActionButton } from "@/components/action-button";
+import { usePublicSchedule, type Fixture, type ScheduleFilter } from "@/features/leagues/schedule";
+import { useSpectatorTournament } from "@/features/leagues/spectator";
+import { useIsFocused } from "expo-router";
 import { useState } from "react";
 import {
   Pressable,
@@ -12,19 +15,47 @@ import {
 import { QueryState } from "./query-state";
 import { Card, SectionHeading, dashboardStyles as shared } from "./ui";
 
-const filters = ["All", "Live", "Upcoming", "Completed"] as const;
+const filters = {
+  all: "All",
+  live: "Live",
+  upcoming: "Upcoming",
+  completed: "Completed",
+} satisfies Record<ScheduleFilter, string>;
+const statuses: Record<Fixture["status"], string> = {
+  upcoming: "Upcoming",
+  locked: "Locked",
+  live: "Live",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
 
 export function MatchesScreen() {
-  const [filter, setFilter] = useState<(typeof filters)[number]>("All");
-  const query = useMatches();
-  const matches = (query.data ?? []).filter(
-    (match) =>
-      filter === "All" ||
-      (filter === "Live" && match.status === "live") ||
-      (filter === "Upcoming" &&
-        ["upcoming", "locked"].includes(match.status)) ||
-      (filter === "Completed" && match.status === "completed"),
-  );
+  const { tournament } = useSpectatorTournament();
+  if (!tournament) return null;
+
+  return <TournamentSchedule key={tournament.id} tournamentId={tournament.id} />;
+}
+
+function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
+  const [filter, setFilter] = useState<ScheduleFilter>("all");
+  const focused = useIsFocused();
+  const query = usePublicSchedule(tournamentId, filter, focused);
+  const timeZone = query.data?.pages[0]?.timezone;
+  const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeZone });
+  const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone });
+  const groups = new Map<string, Fixture[]>();
+  const seen = new Set<string>();
+  for (const page of query.data?.pages ?? []) {
+    for (const match of page.data) {
+      if (seen.has(match.id)) continue;
+      seen.add(match.id);
+      const day = dayFormat.format(new Date(match.date));
+      const fixtures = groups.get(day);
+      if (fixtures) fixtures.push(match);
+      else groups.set(day, [match]);
+    }
+  }
+
   return (
     <ScrollView
       style={shared.screen}
@@ -40,15 +71,12 @@ export function MatchesScreen() {
       }
     >
       <SectionHeading>Matches</SectionHeading>
-      <Text style={[shared.body, styles.intro]}>
-        All fixtures. League-specific fixtures are not available yet.
-      </Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
       >
-        {filters.map((value) => (
+        {(Object.keys(filters) as ScheduleFilter[]).map((value) => (
           <Pressable
             key={value}
             accessibilityRole="button"
@@ -57,7 +85,7 @@ export function MatchesScreen() {
             style={[styles.chip, filter === value && styles.selected]}
           >
             <Text style={[styles.chipLabel, filter === value && styles.ink]}>
-              {value}
+              {filters[value]}
             </Text>
           </Pressable>
         ))}
@@ -80,76 +108,81 @@ export function MatchesScreen() {
           }}
         />
       ) : null}
-      {query.data && !matches.length ? (
+      {query.data && groups.size === 0 && !query.error ? (
         <QueryState
           empty={
-            filter === "All"
+            filter === "all"
               ? "No fixtures have been scheduled yet."
-              : `No ${filter.toLowerCase()} matches.`
+              : `No ${filter} matches.`
           }
         />
       ) : null}
       <View style={styles.list}>
-        {matches.map((match) => (
-          <Card key={match.id}>
-            <View style={styles.match}>
-              <View style={styles.team}>
-                <View
-                  style={[styles.teamBadge, { backgroundColor: "#2f6bff" }]}
-                >
-                  <Text style={styles.teamInitial}>
-                    {match.team1.code || match.team1.name.slice(0, 1)}
+        {Array.from(groups, ([day, fixtures]) => (
+          <View key={day} style={styles.list}>
+            <Text accessibilityRole="header" style={shared.cardTitle}>{day}</Text>
+            {fixtures.map((match) => (
+              <Card key={match.id}>
+                <View style={styles.match}>
+                  <View style={styles.team}>
+                    <View
+                      style={[styles.teamBadge, { backgroundColor: "#2f6bff" }]}
+                    >
+                      <Text style={styles.teamInitial}>
+                        {match.team1.code || match.team1.name.slice(0, 1)}
+                      </Text>
+                    </View>
+                    <Text style={styles.teamName}>{match.team1.name}</Text>
+                  </View>
+                  <View style={styles.middle}>
+                    <Text style={styles.versus}>v</Text>
+                    <Text
+                      style={[
+                        styles.status,
+                        match.status === "live" && styles.live,
+                      ]}
+                    >
+                      {statuses[match.status]}
+                    </Text>
+                  </View>
+                  <View style={styles.team}>
+                    <View
+                      style={[styles.teamBadge, { backgroundColor: "#d96828" }]}
+                    >
+                      <Text style={styles.teamInitial}>
+                        {match.team2.code || match.team2.name.slice(0, 1)}
+                      </Text>
+                    </View>
+                    <Text style={styles.teamName}>{match.team2.name}</Text>
+                  </View>
+                </View>
+                <View style={styles.footer}>
+                  <Text style={shared.body}>Match {match.matchNumber}</Text>
+                  <Text style={styles.date}>
+                    {timeFormat.format(new Date(match.date))}
                   </Text>
                 </View>
-                <Text style={styles.teamName}>{match.team1.name}</Text>
-              </View>
-              <View style={styles.middle}>
-                <Text style={styles.versus}>v</Text>
-                <Text
-                  style={[
-                    styles.status,
-                    match.status === "live" && styles.live,
-                  ]}
-                >
-                  {match.status === "live"
-                    ? "LIVE"
-                    : match.status === "completed"
-                      ? "Full time"
-                      : match.status}
-                </Text>
-              </View>
-              <View style={styles.team}>
-                <View
-                  style={[styles.teamBadge, { backgroundColor: "#d96828" }]}
-                >
-                  <Text style={styles.teamInitial}>
-                    {match.team2.code || match.team2.name.slice(0, 1)}
-                  </Text>
-                </View>
-                <Text style={styles.teamName}>{match.team2.name}</Text>
-              </View>
-            </View>
-            <View style={styles.footer}>
-              <Text style={shared.body}>Match {match.matchNumber}</Text>
-              <Text style={styles.date}>
-                {new Date(match.date).toLocaleString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
-              </Text>
-            </View>
-            <Text style={shared.body}>{match.venue}</Text>
-          </Card>
+                <Text style={shared.body}>{match.venue}</Text>
+              </Card>
+            ))}
+          </View>
         ))}
+        {query.hasNextPage ? (
+          <ActionButton
+            variant="secondary"
+            loading={query.isFetchingNextPage}
+            disabled={query.isRefetching}
+            onPress={() => void query.fetchNextPage()}
+          >
+            More matches
+          </ActionButton>
+        ) : null}
       </View>
     </ScrollView>
   );
 }
 const { colors, fonts } = theme;
 const styles = StyleSheet.create({
-  intro: { marginBottom: 12 },
   filters: { flexDirection: "row", gap: 8, paddingBottom: 16 },
   chip: {
     minHeight: 44,

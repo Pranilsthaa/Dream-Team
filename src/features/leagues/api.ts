@@ -1,4 +1,4 @@
-import { apiClient, publicApiClient } from "@/lib/api/client";
+import { apiClient } from "@/lib/api/client";
 
 export type League = {
   id: string;
@@ -82,12 +82,5 @@ export const leagueApi = {
         ? await apiClient.patch<Tournament>(`${path}/${id}`, body)
         : await apiClient.post<Tournament>(path, body)
     ).data;
-  },
-  async matches(signal?: AbortSignal) {
-    return (
-      await publicApiClient.get<{ success: true; data: Match[] }>("/matches", {
-        signal,
-      })
-    ).data.data;
   },
 };

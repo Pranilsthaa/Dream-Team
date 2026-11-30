@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api/client";
+import { publicApiClient, apiClient } from "@/lib/api/client";
 import { useAuth } from "@/providers/auth-provider";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { Match, Page } from "./api";
@@ -16,6 +16,25 @@ type SchedulePage = Page<Fixture> & {
   timezone: string;
   publishedAt: string | null;
 };
+
+export type ScheduleFilter = "all" | "live" | "upcoming" | "completed";
+
+export function usePublicSchedule(tournamentId: string, status: ScheduleFilter, focused: boolean) {
+  return useInfiniteQuery({
+    queryKey: ["public-schedule", tournamentId, status],
+    enabled: focused,
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data } = await publicApiClient.get<SchedulePage>(
+        `/tournaments/${tournamentId}/schedule`,
+        { params: { page: pageParam, status }, signal },
+      );
+      return data;
+    },
+    getNextPageParam: (last) =>
+      last.data.length === last.pageSize ? last.page + 1 : undefined,
+  });
+}
 
 export function useStaffSchedule(leagueId: string, tournamentId: string) {
   const { session } = useAuth();

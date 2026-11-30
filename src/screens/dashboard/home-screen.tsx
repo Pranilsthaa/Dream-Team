@@ -1,15 +1,13 @@
 import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
-import { useSelectedLeague } from "@/features/leagues/hooks";
+import { useSpectatorTournament } from "@/features/leagues/spectator";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { DashboardIcon, type IconName } from "./icon";
-import { QueryState } from "./query-state";
 import {
   Card,
-  LeagueChips,
   Rules,
   SectionHeading,
   dashboardStyles as shared,
@@ -22,29 +20,8 @@ const actions: { label: string; icon: IconName }[] = [
 ];
 
 export function HomeScreen() {
-  const { query, leagues, league, select } = useSelectedLeague();
+  const { tournament } = useSpectatorTournament();
   const [sheet, setSheet] = useState<"rules" | "join" | "players" | null>(null);
-  if (!league)
-    return (
-      <ScrollView style={shared.screen} contentContainerStyle={shared.scroll}>
-        <SectionHeading>Your leagues</SectionHeading>
-        <QueryState
-          loading={query.isPending && query.fetchStatus !== "paused"}
-          error={query.error}
-          empty={
-            query.data
-              ? "No leagues yet. Create your first league to get started."
-              : "Waiting for a connection."
-          }
-          retry={() => {
-            void query.refetch();
-          }}
-        />
-        <ActionButton onPress={() => router.navigate("/leagues")}>
-          Create a league
-        </ActionButton>
-      </ScrollView>
-    );
   const rows = [
     { rank: 3, name: "Gold Rush", points: 429 },
     { rank: 4, name: "Midnight Wolves", points: 412, me: true },
@@ -53,15 +30,8 @@ export function HomeScreen() {
   return (
     <View style={shared.screen}>
       <ScrollView contentContainerStyle={shared.scroll}>
-        <LeagueChips items={leagues} selected={league.id} onSelect={select} />
-        {query.error ? (
-          <QueryState
-            error={query.error}
-            retry={() => {
-              void query.refetch();
-            }}
-          />
-        ) : null}
+        <SectionHeading action="My leagues" onPress={() => router.navigate("/leagues")}>Fantasy</SectionHeading>
+        {tournament && <>
         <View style={styles.hero}>
           <View pointerEvents="none" style={styles.stripes}>
             {Array.from({ length: 12 }, (_, index) => (
@@ -71,9 +41,9 @@ export function HomeScreen() {
               />
             ))}
           </View>
-          <Text style={styles.tag}>Cricket league</Text>
+          <Text style={styles.tag}>Fantasy preview</Text>
           <Text accessibilityRole="header" style={styles.leagueName}>
-            {league.name}
+            {tournament.name}
           </Text>
           <View style={styles.stats}>
             {[
@@ -92,7 +62,7 @@ export function HomeScreen() {
             <Text style={styles.deadlineText}>Squad deadline not set</Text>
           </View>
           <ActionButton onPress={() => router.navigate("/squad")}>
-            Edit squad
+            My squad
           </ActionButton>
         </View>
         <SectionHeading
@@ -155,6 +125,7 @@ export function HomeScreen() {
             </View>
           ))}
         </View>
+        </>}
       </ScrollView>
       <BottomSheet
         open={sheet !== null}

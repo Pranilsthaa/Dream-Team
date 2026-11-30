@@ -10,6 +10,7 @@ import {
 import { useStore } from "zustand";
 
 import { bindApiSession } from "@/lib/api/client";
+import { useSpectatorSelection } from "@/features/leagues/spectator-selection";
 import { authApi } from "@/features/auth/api";
 import { SessionController } from "@/features/auth/session-controller";
 import { createSessionStorage } from "@/features/auth/session-storage";
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const release = bindApiSession(controller);
     const unsubscribe = controller.store.subscribe((next, previous) => {
       if (previous.user?.id !== next.user?.id) {
+        useSpectatorSelection.getState().select(null);
         client.cancelQueries();
         client.removeQueries();
       }

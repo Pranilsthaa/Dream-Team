@@ -48,6 +48,12 @@ export default function RootLayout() {
   );
 }
 
+const secondaryHeader = {
+  headerShown: true,
+  headerStyle: { backgroundColor: theme.colors.deep },
+  headerTintColor: theme.colors.text,
+};
+
 function AuthNavigator() {
   const { session } = useAuth();
   if (session.status === "restoring" || session.status === "restore-error")
@@ -67,6 +73,8 @@ function AuthNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={session.status === "signed-in"} redirectTo="/">
         <Stack.Screen name="(main)" />
+        <Stack.Screen name="squad" options={{ ...secondaryHeader, title: "My squad" }} />
+        <Stack.Screen name="leagues" options={{ ...secondaryHeader, title: "My leagues" }} />
         <Stack.Screen name="account" />
         <Stack.Screen name="workspace" />
         <Stack.Screen name="manage-matches" />

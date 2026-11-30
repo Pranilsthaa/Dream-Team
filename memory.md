@@ -272,8 +272,9 @@ Lint, TypeScript, whitespace checks, Android/iOS/web exports, and the existing t
 
 Spectator Matches checkpoint 1 delivered the public tournament directory,
 server-side fixture status filtering and team labels in spectator scorecards.
-Checkpoint 2 will merge Home and Squad into Fantasy and use
-Matches for the selected published tournament. The frontend and backend plan
+Checkpoint 2 groups Home and My squad under Fantasy. Fantasy and Matches share a
+public tournament picker independent of the manager selection. My leagues remains
+reachable from Fantasy. Matches now loads the selected tournament’s public schedule. Server-side status filters precede pagination, and the fixture list groups dates in the tournament timezone. The frontend and backend plan
 is in [matches-implementation-plan.md](./matches-implementation-plan.md).
 
 - Match Centre uses Overview, Teams, Schedule, Standings, and Results tabs. Setup progress and Match day were removed. Schedule is the entry point for setting lineups, marking a fixture live, and opening scoring. The schedule API returns `hasScorecard` so the UI can choose the next action and avoid offering scorecards for cancellations without lineups.

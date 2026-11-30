@@ -1,13 +1,13 @@
 import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
-import { useSelectedLeague } from "@/features/leagues/hooks";
+import { useSpectatorTournament } from "@/features/leagues/spectator";
 import { Shirt } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { scoring, signed } from "./data";
 import { QueryState } from "./query-state";
-import { LeagueChips, dashboardStyles as shared } from "./ui";
+import { scoring, signed } from "./data";
+import { dashboardStyles as shared } from "./ui";
 
 const players = [
   { name: "A. Rao", team: "Hawks", color: "#2f6bff", price: 11.5 },
@@ -26,8 +26,8 @@ const points = (player: number) =>
   );
 
 export function SquadScreen() {
-  const { query, leagues, league, select } = useSelectedLeague();
-  const key = league?.id ?? "demo";
+  const { tournament, query } = useSpectatorTournament();
+  const key = tournament?.id ?? "demo";
   const [selections, setSelections] = useState<
     Record<string, { captain: number; vice: number }>
   >({});
@@ -47,25 +47,14 @@ export function SquadScreen() {
     setDetail(null);
     setSaved("");
   };
+  if (!tournament) return (
+    <QueryState loading={query.isLoading} error={query.error}
+      empty={query.data ? "No published tournaments yet." : "Waiting for a connection."}
+      retry={() => void query.refetch()} />
+  );
   return (
     <View style={shared.screen}>
       <ScrollView contentContainerStyle={shared.scroll}>
-        <LeagueChips
-          items={leagues}
-          selected={league?.id}
-          onSelect={(id) => {
-            select(id);
-            setSaved("");
-          }}
-        />
-        {query.error ? (
-          <QueryState
-            error={query.error}
-            retry={() => {
-              void query.refetch();
-            }}
-          />
-        ) : null}
         <Text style={[shared.body, styles.note]}>
           Sample squad · local preview only. Player selection and scoring are
           not connected yet.
