@@ -40,4 +40,4 @@ The dashboard has Home, Squad, Matches and Leagues tabs. Home and Squad show sam
 - Start with a 10-second refresh interval while the live card is focused and the app is foregrounded. Stop polling after completion or on navigation away. Refresh on focus to pick up an official correction. Keep the last successful score visible on a transient connection error. Back returns to the selected schedule and filter.
 - **Review when** a spectator sees a delivery recorded by a scorer, sees the official result after publication, and can reopen the same fixture from a direct link. Verify the waiting, offline and corrected-result states and that spectator navigation issues only reads.
 
-Fantasy entries, persisted squads, transfers, captain scoring and group leaderboards belong to the subsequent fantasy implementation.
+Fantasy entries, persisted squads, transfers, captain scoring and group leaderboards are covered in the backend repository's [Fantasy system design](../b/docs/fantasy-system-design.md).
