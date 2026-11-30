@@ -270,6 +270,12 @@ Lint, TypeScript, whitespace checks, Android/iOS/web exports, and the existing t
 
 ### Match management updates (2026-11-30)
 
+Spectator Matches checkpoint 1 delivered the public tournament directory,
+server-side fixture status filtering and team labels in spectator scorecards.
+Checkpoint 2 will merge Home and Squad into Fantasy and use
+Matches for the selected published tournament. The frontend and backend plan
+is in [matches-implementation-plan.md](./matches-implementation-plan.md).
+
 - Match Centre uses Overview, Teams, Schedule, Standings, and Results tabs. Setup progress and Match day were removed. Schedule is the entry point for setting lineups, marking a fixture live, and opening scoring. The schedule API returns `hasScorecard` so the UI can choose the next action and avoid offering scorecards for cancellations without lineups.
 - Teams separates tournament rosters, league teams, and players. Selecting an enrolled team opens a dedicated route and fetches `GET …/teams/:teamId` plus the team's paginated player registrations. The detail endpoint returns the tournament name and whether the caller can edit its draft roster.
 - Teams → Players debounces player name search and sends it to the league player catalogue API. Search matches the beginning of the name regardless of capitalization across the whole league. Results load 16 at a time. Clearing the field restores the unfiltered list.
