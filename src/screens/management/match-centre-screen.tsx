@@ -3,10 +3,10 @@ import { Tabs } from "expo-router/js-tabs";
 import { StatusBar } from "expo-status-bar";
 import {
   Calendar,
+  ChartNoAxesColumnIncreasing,
   ChevronDown,
   ClipboardList,
   LayoutGrid,
-  Radio,
   Trophy,
   Users,
 } from "lucide-react-native";
@@ -73,7 +73,7 @@ const tabs: TabDefinition[] = [
   { route: "index", label: "Overview", Icon: LayoutGrid },
   { route: "teams", label: "Teams", Icon: Users },
   { route: "schedule", label: "Schedule", Icon: Calendar },
-  { route: "match-day", label: "Match day", Icon: Radio },
+  { route: "standings", label: "Standings", Icon: ChartNoAxesColumnIncreasing },
   { route: "results", label: "Results", Icon: Trophy },
 ];
 
@@ -496,7 +496,7 @@ function LeagueTabsLayout({
                 tabBarIcon: ({ color }) => {
                   const tint =
                     typeof color === "string" ? color : theme.colors.textMuted;
-                  if (route === "match-day") {
+                  if (route === "schedule") {
                     return (
                       <View style={styles.iconWrap}>
                         <Icon size={21} color={tint} />

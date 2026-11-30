@@ -1,5 +1,6 @@
 import { create, isCancel, type AxiosInstance } from "axios";
 
+import { Platform } from "react-native";
 import { ApiError, toApiError } from "./api-error";
 import {
   authorizeRequest,
@@ -13,7 +14,10 @@ function configuredBaseUrl(): string | undefined {
   const url = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (url) return url;
   if (typeof __DEV__ !== "undefined" && __DEV__)
-    return "http://10.0.2.2:3001/api";
+    return Platform.select({
+      web: "http://127.0.0.1:3001/api",
+      default: "http://10.0.2.2:3001/api",
+    });
   return undefined;
 }
 

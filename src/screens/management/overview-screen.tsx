@@ -137,10 +137,10 @@ export function OverviewScreen() {
                     </View>
                     <ActionButton
                       onPress={() =>
-                        router.navigate("/manage-matches/match-day")
+                        router.navigate("/manage-matches/schedule")
                       }
                     >
-                      Go to match day
+                      Go to schedule
                     </ActionButton>
                   </View>
                 ) : (
@@ -150,7 +150,7 @@ export function OverviewScreen() {
                         ? scheduleQuery.hasNextPage
                           ? "No live or upcoming matches on the loaded pages."
                           : "No live or upcoming matches."
-                        : "Publish the schedule to unlock match day."}
+                        : "Publish the schedule to open lineup setup and scoring."}
                     </Text>
                     <ActionButton
                       variant="secondary"

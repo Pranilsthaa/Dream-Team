@@ -251,6 +251,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       setNotice(`${message} ${refreshed ? "Review the scorecard before continuing." : "Refresh the scorecard before continuing."}`);
     } finally {
       void client.invalidateQueries({ queryKey: ["staff-schedule"] });
+      void client.invalidateQueries({ queryKey: ["standings", params.tournamentId] });
       setPublishVersion(null);
       setPublishing(false);
       inFlight.current = false;
