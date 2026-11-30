@@ -16,7 +16,8 @@ export function TeamsScreen() {
   const { canManage, wide, openEditor } = useMatchCentre();
   const [view, setView] = useState<RosterView>("roster");
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: false });
+  const scrollToTop = () =>
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
   const activeView = canManage ? view : "roster";
 
   return (
@@ -51,7 +52,6 @@ export function TeamsScreen() {
             tournament={tournament}
             canManage={canManage}
             onAction={openEditor}
-            onNavigate={scrollToTop}
           />
         </>
       )}

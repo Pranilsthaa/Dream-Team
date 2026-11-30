@@ -1,7 +1,10 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { BottomSheet } from "@/components/bottom-sheet";
 import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
 import type { Tournament } from "@/features/leagues/api";
@@ -9,6 +12,7 @@ import {
   cricketRoles,
   tournamentPath,
   useSetupList,
+  useTournamentTeam,
   type Player,
   type Registration,
   type Team,
@@ -20,7 +24,7 @@ import {
   dashboardStyles as shared,
 } from "@/screens/dashboard/ui";
 import { EmptyCard, TeamBadge } from "./match-centre-ui";
-import { integerBetween, type SetupAction } from "./setup-form";
+import { integerBetween, SetupForm, type SetupAction } from "./setup-form";
 
 type Props = {
   tournament: Tournament;
@@ -30,18 +34,10 @@ type Props = {
 
 export type RosterView = "roster" | "teams" | "players";
 
-export function RosterPanel({
-  view,
-  onNavigate,
-  ...props
-}: Props & {
-  view: RosterView;
-  onNavigate: () => void;
-}) {
+export function RosterPanel({ view, ...props }: Props & { view: RosterView }) {
   if (view === "teams" && props.canManage) return <LeagueTeams {...props} />;
-  if (view === "players" && props.canManage)
-    return <LeaguePlayers {...props} />;
-  return <TournamentRoster {...props} onNavigate={onNavigate} />;
+  if (view === "players" && props.canManage) return <LeaguePlayers {...props} />;
+  return <TournamentRoster {...props} />;
 }
 
 function LeagueTeams({ tournament, canManage, onAction }: Props) {
@@ -268,40 +264,11 @@ function assignment(
   };
 }
 
-function TournamentRoster({
-  tournament,
-  canManage,
-  onAction,
-  onNavigate,
-}: Props & { onNavigate: () => void }) {
+function TournamentRoster({ tournament, canManage }: Props) {
   const path = tournamentPath(tournament.leagueId, tournament.id);
   const teamsQuery = useSetupList<Team>(`${path}/teams`);
   const teams = teamsQuery.data?.pages.flatMap((page) => page.data) ?? [];
-  const [teamId, selectTeam] = useState<string | null>(null);
-  const openTeam = (id: string | null) => {
-    selectTeam(id);
-    onNavigate();
-  };
-  const current = teams.find((team) => team.id === teamId);
   const editable = canManage && tournament.status === "draft";
-
-  if (current) {
-    return (
-      <TeamRoster
-        key={current.id}
-        path={path}
-        tournamentName={tournament.name}
-        team={current}
-        teams={teams}
-        editable={editable}
-        onAction={onAction}
-        onBack={() => openTeam(null)}
-        hasMoreTeams={teamsQuery.hasNextPage}
-        loadingTeams={teamsQuery.isFetchingNextPage}
-        onMoreTeams={() => void teamsQuery.fetchNextPage()}
-      />
-    );
-  }
 
   return (
     <View style={styles.list}>
@@ -312,7 +279,10 @@ function TournamentRoster({
             name={team.name}
             detail={team.code}
             badge={<TeamBadge label={team.name} seed={team.id} />}
-            onPress={() => openTeam(team.id)}
+            onPress={() => router.push({
+              pathname: "/tournament-team",
+              params: { leagueId: tournament.leagueId, tournamentId: tournament.id, teamId: team.id },
+            })}
           />
         </Card>
       ))}
@@ -329,142 +299,166 @@ function TournamentRoster({
   );
 }
 
-function TeamRoster({
-  path,
-  tournamentName,
-  team,
-  teams,
-  editable,
-  onAction,
-  onBack,
-  hasMoreTeams,
-  loadingTeams,
-  onMoreTeams,
-}: {
-  path: string;
-  tournamentName: string;
-  team: Team;
-  teams: Team[];
-  editable: boolean;
-  onAction: (action: SetupAction) => void;
-  onBack: () => void;
-  hasMoreTeams: boolean;
-  loadingTeams: boolean;
-  onMoreTeams: () => void;
-}) {
-  const query = useSetupList<Registration>(`${path}/players`);
-  const roster =
-    query.data?.pages
-      .flatMap((page) => page.data)
-      .filter((player) => player.teamId === team.id) ?? [];
+function backToTeams() {
+  if (router.canGoBack()) router.back();
+  else router.replace("/manage-matches/teams");
+}
+
+export function TournamentTeamScreen() {
+  const { leagueId, tournamentId, teamId } = useLocalSearchParams();
+  const validId = (value: unknown): value is string =>
+    typeof value === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+
+  return (
+    <SafeAreaView style={shared.screen}>
+      <ScrollView style={styles.detailPage} contentContainerStyle={shared.scroll}>
+        <Pressable accessibilityRole="button" onPress={backToTeams} style={styles.back}>
+          <ArrowLeft size={18} color={theme.colors.accent} />
+          <Text style={styles.backText}>Tournament teams</Text>
+        </Pressable>
+        {validId(leagueId) && validId(tournamentId) && validId(teamId) ? (
+          <TeamRoster key={teamId} path={tournamentPath(leagueId, tournamentId)} teamId={teamId} />
+        ) : <QueryState empty="Choose a team from the tournament roster." />}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function TeamRoster({ path, teamId }: { path: string; teamId: string }) {
+  const detail = useTournamentTeam(`${path}/teams/${teamId}`);
+  const query = useSetupList<Registration>(`${path}/players`, true, teamId);
+  const team = detail.data;
+  const editable = Boolean(team?.canEditRoster && !detail.error);
+  const teamsQuery = useSetupList<Team>(`${path}/teams`, editable);
+  const teams = teamsQuery.data?.pages.flatMap((page) => page.data) ?? [];
+  const roster = query.data?.pages.flatMap((page) => page.data) ?? [];
+  const [action, onAction] = useState<SetupAction | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   return (
     <View style={styles.list}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onBack}
-        style={styles.back}
-      >
-        <ArrowLeft size={18} color={theme.colors.accent} />
-        <Text style={styles.backText}>Tournament teams</Text>
-      </Pressable>
-      <Card style={styles.teamHeader}>
-        <TeamBadge label={team.name} seed={team.id} />
-        <View style={styles.copy}>
-          <Text accessibilityRole="header" style={shared.cardTitle}>
-            {team.name}
-          </Text>
-          <Text style={shared.body}>
-            {team.code} · {tournamentName}
-          </Text>
-        </View>
-      </Card>
-      <SectionHeading>Registered players</SectionHeading>
-      {query.data && !roster.length && !query.error ? (
-        <EmptyCard
-          description={
-            query.hasNextPage
-              ? "No players for this team on the loaded pages."
-              : editable
-                ? "No players registered. Assign a player from Players."
-                : "No players registered for this team."
-          }
+      {detail.error || !team ? (
+        <QueryState
+          loading={detail.isFetching}
+          error={detail.error}
+          empty="Waiting for team details."
+          retry={() => void detail.refetch()}
         />
-      ) : null}
-      {roster.map((player) => {
-        const expanded = player.id === expandedId;
-        return (
-          <Card key={player.id} style={styles.item}>
-            <DirectoryRow
-              name={player.name}
-              detail={`${roleLabel(player.role)}${player.isActive ? "" : " · Inactive"}`}
-              expanded={editable ? expanded : undefined}
-              onPress={
+      ) : (
+        <>
+          <Card style={styles.teamHeader}>
+            <TeamBadge label={team.name} seed={team.id} />
+            <View style={styles.copy}>
+              <Text accessibilityRole="header" style={shared.cardTitle}>
+                {team.name}
+              </Text>
+              <Text style={shared.body}>
+                {team.code} · {team.tournamentName}
+              </Text>
+            </View>
+          </Card>
+          <SectionHeading>Registered players</SectionHeading>
+          {query.data && !roster.length && !query.error ? (
+            <EmptyCard
+              description={
                 editable
-                  ? () => setExpandedId(expanded ? null : player.id)
-                  : undefined
+                  ? "No players registered. Assign a player from Players."
+                  : "No players registered for this team."
               }
             />
-            {editable && expanded ? (
-              <View style={styles.actions}>
-                {teams.length > 1 ? (
-                  <ActionButton
-                    size="compact"
-                    variant="secondary"
-                    onPress={() =>
-                      onAction(assignment(path, player, teams, player))
-                    }
-                  >
-                    Change team
-                  </ActionButton>
-                ) : null}
-                <ActionButton
-                  size="compact"
-                  variant="danger"
-                  onPress={() =>
-                    onAction({
-                      title: "Remove player registration",
-                      description: `Remove ${player.name} from this tournament. The league player profile will still be available.`,
-                      method: "delete",
-                      path: `${path}/players/${player.playerId}`,
-                      submitLabel: "Remove registration",
-                    })
+          ) : null}
+          {roster.map((player) => {
+            const expanded = player.id === expandedId;
+            return (
+              <Card key={player.id} style={styles.item}>
+                <DirectoryRow
+                  name={player.name}
+                  detail={`${roleLabel(player.role)}${player.isActive ? "" : " · Inactive"}`}
+                  expanded={editable ? expanded : undefined}
+                  onPress={
+                    editable
+                      ? () => setExpandedId(expanded ? null : player.id)
+                      : undefined
                   }
-                >
-                  Remove registration
-                </ActionButton>
-              </View>
-            ) : null}
-          </Card>
-        );
-      })}
-      <PageState query={query} more="More registrations" />
-      {editable && hasMoreTeams ? (
-        <ActionButton
-          variant="secondary"
-          loading={loadingTeams}
-          onPress={onMoreTeams}
-        >
-          Load more team choices
-        </ActionButton>
-      ) : null}
-      {editable ? (
-        <ActionButton
-          variant="danger"
-          size="compact"
-          onPress={() =>
-            onAction({
-              title: "Remove tournament team",
-              description: `Remove ${team.name} from ${tournamentName}. Teams with match or player records cannot be removed.`,
-              method: "delete",
-              path: `${path}/teams/${team.id}`,
-              submitLabel: "Remove team",
-            })
-          }
-        >
-          Remove team from tournament
-        </ActionButton>
-      ) : null}
+                />
+                {editable && expanded ? (
+                  <View style={styles.actions}>
+                    {teams.length > 1 ? (
+                      <ActionButton
+                        size="compact"
+                        variant="secondary"
+                        onPress={() =>
+                          onAction(assignment(path, player, teams, player))
+                        }
+                      >
+                        Change team
+                      </ActionButton>
+                    ) : null}
+                    <ActionButton
+                      size="compact"
+                      variant="danger"
+                      onPress={() =>
+                        onAction({
+                          title: "Remove player registration",
+                          description: `Remove ${player.name} from this tournament. The league player profile will still be available.`,
+                          method: "delete",
+                          path: `${path}/players/${player.playerId}`,
+                          submitLabel: "Remove registration",
+                        })
+                      }
+                    >
+                      Remove registration
+                    </ActionButton>
+                  </View>
+                ) : null}
+              </Card>
+            );
+          })}
+          <PageState query={query} more="More registrations" />
+          {editable && teamsQuery.hasNextPage ? (
+            <ActionButton
+              variant="secondary"
+              loading={teamsQuery.isFetchingNextPage}
+              onPress={() => void teamsQuery.fetchNextPage()}
+            >
+              Load more team choices
+            </ActionButton>
+          ) : null}
+          {editable ? (
+            <ActionButton
+              variant="danger"
+              size="compact"
+              onPress={() =>
+                onAction({
+                  title: "Remove tournament team",
+                  description: `Remove ${team.name} from ${team.tournamentName}. Teams with match or player records cannot be removed.`,
+                  method: "delete",
+                  path: `${path}/teams/${team.id}`,
+                  submitLabel: "Remove team",
+                })
+              }
+            >
+              Remove team from tournament
+            </ActionButton>
+          ) : null}
+        </>
+      )}
+      <BottomSheet
+        open={action !== null}
+        onClose={() => onAction(null)}
+        title={action?.title ?? ""}
+        description={action?.description}
+      >
+        {action && (
+          <SetupForm
+            key={action.path}
+            action={action}
+            onSaved={() => {
+              onAction(null);
+              if (action.method === "delete" && action.path === `${path}/teams/${teamId}`) backToTeams();
+            }}
+          />
+        )}
+      </BottomSheet>
     </View>
   );
 }
@@ -520,6 +514,7 @@ function DirectoryRow({
 }
 
 const styles = StyleSheet.create({
+  detailPage: { width: "100%", maxWidth: 640, alignSelf: "center" },
   list: { gap: 10 },
   item: { padding: 0 },
   row: {

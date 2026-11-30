@@ -17,14 +17,14 @@ export function tournamentPath(leagueId: string, tournamentId: string) {
   return `/leagues/${leagueId}/tournaments/${tournamentId}`;
 }
 
-export function useSetupList<T>(path: string, enabled = true) {
+export function useSetupList<T>(path: string, enabled = true, teamId?: string) {
   const { session } = useAuth();
   return useInfiniteQuery({
-    queryKey: ["match-setup", session.user?.id, path],
+    queryKey: ["match-setup", session.user?.id, path, teamId],
     enabled: enabled && session.status === "signed-in",
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) =>
-      (await apiClient.get<Page<T>>(path, { params: { page: pageParam }, signal })).data,
+      (await apiClient.get<Page<T>>(path, { params: { page: pageParam, teamId }, signal })).data,
     getNextPageParam: (last) => last.data.length === last.pageSize ? last.page + 1 : undefined,
   });
 }
@@ -57,5 +57,18 @@ export function useActiveRosterCount(path: string, enabled: boolean) {
     enabled: enabled && session.status === "signed-in",
     queryFn: async ({ signal }) =>
       (await apiClient.get<{ count: number }>(`${path}/count`, { signal })).data.count,
+  });
+}
+
+type TournamentTeamDetail = Team & { tournamentName: string; canEditRoster: boolean };
+
+export function useTournamentTeam(path: string) {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ["match-setup", session.user?.id, path, "team-detail"],
+    enabled: session.status === "signed-in",
+    refetchOnMount: "always",
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<TournamentTeamDetail>(path, { signal })).data,
   });
 }
