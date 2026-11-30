@@ -19,6 +19,7 @@ import {
   type ScoringAction,
   type StaffScorecard,
 } from "@/features/leagues/scoring";
+import { saveSimulation, type Simulation } from "@/features/leagues/scoring-simulation";
 import { ApiError } from "@/lib/api/api-error";
 import { QueryState } from "@/screens/dashboard/query-state";
 import {
@@ -28,6 +29,7 @@ import {
   dashboardStyles as shared,
 } from "@/screens/dashboard/ui";
 import { ScoringForm, type ScoringEditor } from "./scoring-form";
+import { ScoringSimulationPanel } from "./scoring-simulation-panel";
 
 type Params = {
   leagueId?: string;
@@ -94,6 +96,10 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   const query = useStaffScorecard(path);
   const client = useQueryClient();
   const inFlight = useRef(false);
+  const simulationTaps = useRef(0);
+  const [simulationOpen, setSimulationOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
   const [minimumVersion, setMinimumVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<{
@@ -184,6 +190,35 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
     }
   }
 
+  async function syncSimulation(plan: Simulation) {
+    if (!card || blocked || inFlight.current || plan.version !== card.version || !plan.actions.length) return;
+    inFlight.current = true;
+    setBusy(true);
+    setSyncing(true);
+    setNotice("");
+    try {
+      const version = await saveSimulation(path, plan);
+      setMinimumVersion(version);
+      const refreshed = await reload(version);
+      setNeedsReview(!refreshed);
+      setNotice(
+        `Simulation synced. ${plan.actions.length} actions saved.` +
+        (refreshed ? "" : " Refresh and review the scorecard before scoring again."),
+      );
+    } catch (error) {
+      setNeedsReview(true);
+      const refreshed = await reload(plan.version);
+      const message = error instanceof Error ? error.message : "Simulation sync failed.";
+      setNotice(`${message} ${refreshed ? "Review the scorecard before continuing." : "Refresh and review the scorecard before continuing."}`);
+    } finally {
+      void client.invalidateQueries({ queryKey: ["staff-schedule"], refetchType: "none" });
+      setSimulationOpen(false);
+      inFlight.current = false;
+      setBusy(false);
+      setSyncing(false);
+    }
+  }
+
   async function refresh() {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -257,9 +292,18 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
             : card.status.toUpperCase()}
         </Text>
       </View>
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
+      {card.status === "live" ? (
+        <Text accessibilityRole="header" style={styles.title} onPress={() => {
+          if (blocked || inFlight.current || editor) return;
+          simulationTaps.current += 1;
+          if (simulationTaps.current === 8) {
+            simulationTaps.current = 0;
+            setSimulationOpen(true);
+          }
+        }}>
+          {title}
+        </Text>
+      ) : <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
       <Text style={shared.body}>
         {teams.map((team) => team.name).join(" v ")} · {card.overs} overs per
         side
@@ -389,6 +433,21 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       >
         Refresh scorecard
       </ActionButton>
+      <BottomSheet
+        open={simulationOpen}
+        onClose={() => setSimulationOpen(false)}
+        title="Match simulator"
+      >
+        {simulationOpen ? (
+          <ScoringSimulationPanel
+            card={card}
+            teamName={teamName}
+            busy={blocked}
+            syncing={syncing}
+            sync={syncSimulation}
+          />
+        ) : null}
+      </BottomSheet>
       <BottomSheet
         open={editor !== null}
         onClose={() => setDraft(null)}
