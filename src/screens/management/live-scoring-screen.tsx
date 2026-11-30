@@ -7,11 +7,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
+import { useLeagues } from "@/features/leagues/hooks";
+import { useAuth } from "@/providers/auth-provider";
 import { theme } from "@/constants/theme";
 import {
   dismissals,
   extras,
   oversLabel,
+  publishMatchResult,
   recordScoringAction,
   scorecardPath,
   useStaffScorecard,
@@ -94,6 +97,14 @@ export function LiveScoringScreen() {
 
 function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   const query = useStaffScorecard(path);
+  const leagues = useLeagues();
+  const { session } = useAuth();
+  const league = leagues.data?.pages.flatMap((page) => page.data)
+    .find((item) => item.id === params.leagueId);
+  const canPublish = Boolean(league && !leagues.error &&
+    (league.ownerId === session.user?.id || league.viewerRole === "admin"));
+  const [publishVersion, setPublishVersion] = useState<number | null>(null);
+  const [publishing, setPublishing] = useState(false);
   const client = useQueryClient();
   const inFlight = useRef(false);
   const simulationTaps = useRef(0);
@@ -219,6 +230,34 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
     }
   }
 
+  async function publish() {
+    if (!card || !canPublish || blocked || inFlight.current || publishVersion !== card.version) return;
+    inFlight.current = true;
+    setBusy(true);
+    setPublishing(true);
+    setNotice("");
+    try {
+      const result = await publishMatchResult(path, publishVersion);
+      setMinimumVersion(result.version);
+      const refreshed = await reload(result.version);
+      setNeedsReview(!refreshed);
+      setNotice(refreshed ? "Official result published." : "Result published. Refresh the scorecard to see it.");
+      if (refreshed) setView("card");
+    } catch (error) {
+      setNeedsReview(true);
+      if (error instanceof ApiError && error.status === 403) void leagues.refetch();
+      const refreshed = await reload(card.version);
+      const message = error instanceof Error ? error.message : "Could not confirm publication.";
+      setNotice(`${message} ${refreshed ? "Review the scorecard before continuing." : "Refresh the scorecard before continuing."}`);
+    } finally {
+      void client.invalidateQueries({ queryKey: ["staff-schedule"] });
+      setPublishVersion(null);
+      setPublishing(false);
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
   async function refresh() {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -273,6 +312,10 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   const innings = card.innings.at(-1);
   const matchFinished = Boolean(innings?.closed && innings.number === 2);
   const editable = card.status === "live" || card.correcting;
+  const waitingForPublication = matchFinished && editable && (!card.official || card.correcting);
+  const publishOpen = publishVersion !== null && (publishing || (
+    canPublish && waitingForPublication && publishVersion === card.version
+  ));
   const nextEditor = nextScoringStep(innings);
   const open = (kind: ScoringEditor) => {
     setFormError("");
@@ -336,6 +379,18 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
           I reviewed the scorecard
         </ActionButton>
       ) : null}
+      {waitingForPublication ? (
+        <>
+          <Text style={styles.label}>Both innings complete · result awaiting publication</Text>
+          {canPublish ? (
+            <ActionButton disabled={blocked} onPress={() => setPublishVersion(card.version)}>
+              Publish result
+            </ActionButton>
+          ) : (
+            <Text style={shared.body}>A league owner or admin can publish the official result.</Text>
+          )}
+        </>
+      ) : null}
       {view === "card" ? (
         <Scorecard card={card} teamName={teamName} playerName={playerName} />
       ) : (
@@ -365,11 +420,6 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
               </Card>
               <OverStrip innings={innings} />
             </>
-          ) : null}
-          {matchFinished && !card.official ? (
-            <Text style={styles.label}>
-              Both innings complete · result awaiting publication
-            </Text>
           ) : null}
           {editable && nextEditor && nextEditor !== "delivery" ? (
             <ActionButton onPress={() => open(nextEditor)} disabled={blocked}>
@@ -433,6 +483,18 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       >
         Refresh scorecard
       </ActionButton>
+      <BottomSheet
+        open={publishOpen}
+        onClose={() => setPublishVersion(null)}
+        title="Publish official result"
+        description="Publish the scorecard and player stats, and mark the fixture complete."
+      >
+        {publishOpen ? (
+          <ActionButton loading={publishing} disabled={blocked} onPress={() => void publish()}>
+            Confirm publication
+          </ActionButton>
+        ) : null}
+      </BottomSheet>
       <BottomSheet
         open={simulationOpen}
         onClose={() => setSimulationOpen(false)}

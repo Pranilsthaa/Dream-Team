@@ -138,6 +138,14 @@ export async function recordScoringAction(path: string, version: number, action:
   return data.version;
 }
 
+export async function publishMatchResult(path: string, version: number) {
+  const { data } = await apiClient.post<OfficialResult & { version: number }>(
+    `${path}/publish`,
+    { version },
+  );
+  return data;
+}
+
 export function oversLabel(balls: number) {
   return `${Math.floor(balls / 6)}.${balls % 6}`;
 }
