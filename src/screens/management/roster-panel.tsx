@@ -2,8 +2,8 @@ import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { theme } from "@/constants/theme";
 import { ActionButton } from "@/components/action-button";
+import { theme } from "@/constants/theme";
 import type { Tournament } from "@/features/leagues/api";
 import {
   cricketRoles,
@@ -30,12 +30,17 @@ type Props = {
 
 export type RosterView = "roster" | "teams" | "players";
 
-export function RosterPanel({ view, onNavigate, ...props }: Props & {
+export function RosterPanel({
+  view,
+  onNavigate,
+  ...props
+}: Props & {
   view: RosterView;
   onNavigate: () => void;
 }) {
   if (view === "teams" && props.canManage) return <LeagueTeams {...props} />;
-  if (view === "players" && props.canManage) return <LeaguePlayers {...props} />;
+  if (view === "players" && props.canManage)
+    return <LeaguePlayers {...props} />;
   return <TournamentRoster {...props} onNavigate={onNavigate} />;
 }
 
@@ -46,7 +51,9 @@ function LeagueTeams({ tournament, canManage, onAction }: Props) {
   const query = useSetupList<Team>(`${base}/teams`);
   const enrolledQuery = useSetupList<Team>(`${path}/teams`, draft);
   const teams = query.data?.pages.flatMap((page) => page.data) ?? [];
-  const enrolled = new Set(enrolledQuery.data?.pages.flatMap((page) => page.data.map(({ id }) => id)));
+  const enrolled = new Set(
+    enrolledQuery.data?.pages.flatMap((page) => page.data.map(({ id }) => id)),
+  );
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const editTeam = (item?: Team) =>
@@ -80,7 +87,9 @@ function LeagueTeams({ tournament, canManage, onAction }: Props) {
 
   return (
     <View style={styles.list}>
-      <SectionHeading action="+ Add team" onPress={() => editTeam()}>League teams</SectionHeading>
+      <SectionHeading action="+ Add team" onPress={() => editTeam()}>
+        League teams
+      </SectionHeading>
       {teams.map((team) => {
         const expanded = expandedId === team.id;
         const isEnrolled = enrolled.has(team.id);
@@ -96,15 +105,28 @@ function LeagueTeams({ tournament, canManage, onAction }: Props) {
             {expanded ? (
               <View style={styles.actions}>
                 {draft && !isEnrolled ? (
-                  <ActionButton size="compact" onPress={() => onAction({
-                    title: "Enroll team",
-                    description: `Add ${team.name} to ${tournament.name}.`,
-                    method: "put",
-                    path: `${path}/teams/${team.id}`,
-                    submitLabel: "Enroll team",
-                  })}>Enroll team</ActionButton>
+                  <ActionButton
+                    size="compact"
+                    onPress={() =>
+                      onAction({
+                        title: "Enroll team",
+                        description: `Add ${team.name} to ${tournament.name}.`,
+                        method: "put",
+                        path: `${path}/teams/${team.id}`,
+                        submitLabel: "Enroll team",
+                      })
+                    }
+                  >
+                    Enroll team
+                  </ActionButton>
                 ) : null}
-                <ActionButton size="compact" variant="secondary" onPress={() => editTeam(team)}>Edit team</ActionButton>
+                <ActionButton
+                  size="compact"
+                  variant="secondary"
+                  onPress={() => editTeam(team)}
+                >
+                  Edit team
+                </ActionButton>
               </View>
             ) : null}
           </Card>
@@ -162,9 +184,14 @@ function LeaguePlayers({ tournament, canManage, onAction }: Props) {
 
   return (
     <View style={styles.list}>
-      <SectionHeading action="+ Add player" onPress={() => editPlayer()}>League players</SectionHeading>
+      <SectionHeading action="+ Add player" onPress={() => editPlayer()}>
+        League players
+      </SectionHeading>
       {draft && enrolledQuery.error ? (
-        <QueryState error={enrolledQuery.error} retry={() => void enrolledQuery.refetch()} />
+        <QueryState
+          error={enrolledQuery.error}
+          retry={() => void enrolledQuery.refetch()}
+        />
       ) : null}
       {players.map((player) => {
         const expanded = expandedId === player.id;
@@ -179,19 +206,36 @@ function LeaguePlayers({ tournament, canManage, onAction }: Props) {
             {expanded ? (
               <View style={styles.actions}>
                 {draft && enrolled.length ? (
-                  <ActionButton size="compact" onPress={() => onAction(assignment(path, player, enrolled))}>
+                  <ActionButton
+                    size="compact"
+                    onPress={() => onAction(assignment(path, player, enrolled))}
+                  >
                     Set tournament team
                   </ActionButton>
                 ) : null}
-                <ActionButton size="compact" variant="secondary" onPress={() => editPlayer(player)}>Edit player</ActionButton>
+                <ActionButton
+                  size="compact"
+                  variant="secondary"
+                  onPress={() => editPlayer(player)}
+                >
+                  Edit player
+                </ActionButton>
               </View>
             ) : null}
           </Card>
         );
       })}
-      <PageState query={query} empty="No league players yet." more="More players" />
+      <PageState
+        query={query}
+        empty="No league players yet."
+        more="More players"
+      />
       {draft && enrolledQuery.hasNextPage ? (
-        <ActionButton variant="secondary" loading={enrolledQuery.isFetchingNextPage} onPress={() => void enrolledQuery.fetchNextPage()}>
+        <ActionButton
+          variant="secondary"
+          loading={enrolledQuery.isFetchingNextPage}
+          onPress={() => void enrolledQuery.fetchNextPage()}
+        >
           Load more team choices
         </ActionButton>
       ) : null}
@@ -199,18 +243,37 @@ function LeaguePlayers({ tournament, canManage, onAction }: Props) {
   );
 }
 
-function assignment(path: string, player: Player, teams: Team[], current?: Registration): SetupAction {
+function assignment(
+  path: string,
+  player: Player,
+  teams: Team[],
+  current?: Registration,
+): SetupAction {
   return {
     title: current ? "Change tournament assignment" : "Set tournament team",
-    description: current ? player.name : `Choose a team for ${player.name}. This replaces any existing assignment in this tournament.`,
+    description: current
+      ? player.name
+      : `Choose a team for ${player.name}. This replaces any existing assignment in this tournament.`,
     method: "put",
     path: `${path}/players/${current?.playerId ?? player.id}`,
-    fields: [{ key: "teamId", label: "Enrolled team", choices: teams, initial: current?.teamId }],
+    fields: [
+      {
+        key: "teamId",
+        label: "Enrolled team",
+        choices: teams,
+        initial: current?.teamId,
+      },
+    ],
     body: ({ teamId }) => ({ teamId }),
   };
 }
 
-function TournamentRoster({ tournament, canManage, onAction, onNavigate }: Props & { onNavigate: () => void }) {
+function TournamentRoster({
+  tournament,
+  canManage,
+  onAction,
+  onNavigate,
+}: Props & { onNavigate: () => void }) {
   const path = tournamentPath(tournament.leagueId, tournament.id);
   const teamsQuery = useSetupList<Team>(`${path}/teams`);
   const teams = teamsQuery.data?.pages.flatMap((page) => page.data) ?? [];
@@ -245,19 +308,39 @@ function TournamentRoster({ tournament, canManage, onAction, onNavigate }: Props
       <SectionHeading>Tournament teams</SectionHeading>
       {teams.map((team) => (
         <Card key={team.id} style={styles.item}>
-          <DirectoryRow name={team.name} detail={team.code} badge={<TeamBadge label={team.name} seed={team.id} />} onPress={() => openTeam(team.id)} />
+          <DirectoryRow
+            name={team.name}
+            detail={team.code}
+            badge={<TeamBadge label={team.name} seed={team.id} />}
+            onPress={() => openTeam(team.id)}
+          />
         </Card>
       ))}
       <PageState
         query={teamsQuery}
-        empty={editable ? "No teams enrolled. Enroll a team from League teams." : "No teams enrolled."}
+        empty={
+          editable
+            ? "No teams enrolled. Enroll a team from League teams."
+            : "No teams enrolled."
+        }
         more="More enrolled teams"
       />
     </View>
   );
 }
 
-function TeamRoster({ path, tournamentName, team, teams, editable, onAction, onBack, hasMoreTeams, loadingTeams, onMoreTeams }: {
+function TeamRoster({
+  path,
+  tournamentName,
+  team,
+  teams,
+  editable,
+  onAction,
+  onBack,
+  hasMoreTeams,
+  loadingTeams,
+  onMoreTeams,
+}: {
   path: string;
   tournamentName: string;
   team: Team;
@@ -270,24 +353,43 @@ function TeamRoster({ path, tournamentName, team, teams, editable, onAction, onB
   onMoreTeams: () => void;
 }) {
   const query = useSetupList<Registration>(`${path}/players`);
-  const roster = query.data?.pages.flatMap((page) => page.data).filter((player) => player.teamId === team.id) ?? [];
+  const roster =
+    query.data?.pages
+      .flatMap((page) => page.data)
+      .filter((player) => player.teamId === team.id) ?? [];
   const [expandedId, setExpandedId] = useState<string | null>(null);
   return (
     <View style={styles.list}>
-      <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onBack}
+        style={styles.back}
+      >
         <ArrowLeft size={18} color={theme.colors.accent} />
         <Text style={styles.backText}>Tournament teams</Text>
       </Pressable>
       <Card style={styles.teamHeader}>
         <TeamBadge label={team.name} seed={team.id} />
         <View style={styles.copy}>
-          <Text accessibilityRole="header" style={shared.cardTitle}>{team.name}</Text>
-          <Text style={shared.body}>{team.code} · {tournamentName}</Text>
+          <Text accessibilityRole="header" style={shared.cardTitle}>
+            {team.name}
+          </Text>
+          <Text style={shared.body}>
+            {team.code} · {tournamentName}
+          </Text>
         </View>
       </Card>
       <SectionHeading>Registered players</SectionHeading>
       {query.data && !roster.length && !query.error ? (
-        <EmptyCard description={query.hasNextPage ? "No players for this team on the loaded pages." : editable ? "No players registered. Assign a player from Players." : "No players registered for this team."} />
+        <EmptyCard
+          description={
+            query.hasNextPage
+              ? "No players for this team on the loaded pages."
+              : editable
+                ? "No players registered. Assign a player from Players."
+                : "No players registered for this team."
+          }
+        />
       ) : null}
       {roster.map((player) => {
         const expanded = player.id === expandedId;
@@ -297,22 +399,40 @@ function TeamRoster({ path, tournamentName, team, teams, editable, onAction, onB
               name={player.name}
               detail={`${roleLabel(player.role)}${player.isActive ? "" : " · Inactive"}`}
               expanded={editable ? expanded : undefined}
-              onPress={editable ? () => setExpandedId(expanded ? null : player.id) : undefined}
+              onPress={
+                editable
+                  ? () => setExpandedId(expanded ? null : player.id)
+                  : undefined
+              }
             />
             {editable && expanded ? (
               <View style={styles.actions}>
                 {teams.length > 1 ? (
-                  <ActionButton size="compact" variant="secondary" onPress={() => onAction(assignment(path, player, teams, player))}>
+                  <ActionButton
+                    size="compact"
+                    variant="secondary"
+                    onPress={() =>
+                      onAction(assignment(path, player, teams, player))
+                    }
+                  >
                     Change team
                   </ActionButton>
                 ) : null}
-                <ActionButton size="compact" variant="danger" onPress={() => onAction({
-                  title: "Remove player registration",
-                  description: `Remove ${player.name} from this tournament. The league player profile will still be available.`,
-                  method: "delete",
-                  path: `${path}/players/${player.playerId}`,
-                  submitLabel: "Remove registration",
-                })}>Remove registration</ActionButton>
+                <ActionButton
+                  size="compact"
+                  variant="danger"
+                  onPress={() =>
+                    onAction({
+                      title: "Remove player registration",
+                      description: `Remove ${player.name} from this tournament. The league player profile will still be available.`,
+                      method: "delete",
+                      path: `${path}/players/${player.playerId}`,
+                      submitLabel: "Remove registration",
+                    })
+                  }
+                >
+                  Remove registration
+                </ActionButton>
               </View>
             ) : null}
           </Card>
@@ -320,16 +440,30 @@ function TeamRoster({ path, tournamentName, team, teams, editable, onAction, onB
       })}
       <PageState query={query} more="More registrations" />
       {editable && hasMoreTeams ? (
-        <ActionButton variant="secondary" loading={loadingTeams} onPress={onMoreTeams}>Load more team choices</ActionButton>
+        <ActionButton
+          variant="secondary"
+          loading={loadingTeams}
+          onPress={onMoreTeams}
+        >
+          Load more team choices
+        </ActionButton>
       ) : null}
       {editable ? (
-        <ActionButton variant="danger" size="compact" onPress={() => onAction({
-          title: "Remove tournament team",
-          description: `Remove ${team.name} from ${tournamentName}. Teams with match or player records cannot be removed.`,
-          method: "delete",
-          path: `${path}/teams/${team.id}`,
-          submitLabel: "Remove team",
-        })}>Remove team from tournament</ActionButton>
+        <ActionButton
+          variant="danger"
+          size="compact"
+          onPress={() =>
+            onAction({
+              title: "Remove tournament team",
+              description: `Remove ${team.name} from ${tournamentName}. Teams with match or player records cannot be removed.`,
+              method: "delete",
+              path: `${path}/teams/${team.id}`,
+              submitLabel: "Remove team",
+            })
+          }
+        >
+          Remove team from tournament
+        </ActionButton>
       ) : null}
     </View>
   );
@@ -339,7 +473,13 @@ function roleLabel(role: string) {
   return cricketRoles.find((item) => item.id === role)?.name ?? role;
 }
 
-function DirectoryRow({ name, detail, badge, expanded, onPress }: {
+function DirectoryRow({
+  name,
+  detail,
+  badge,
+  expanded,
+  onPress,
+}: {
   name: string;
   detail: string;
   badge?: ReactNode;
@@ -353,10 +493,17 @@ function DirectoryRow({ name, detail, badge, expanded, onPress }: {
         <Text style={styles.name}>{name}</Text>
         <Text style={shared.body}>{detail}</Text>
       </View>
-      {onPress ? expanded === undefined
-        ? <ChevronRight size={18} color={theme.colors.textMuted} />
-        : <ChevronDown size={18} color={theme.colors.textMuted} style={expanded ? styles.flipped : undefined} />
-        : null}
+      {onPress ? (
+        expanded === undefined ? (
+          <ChevronRight size={18} color={theme.colors.textMuted} />
+        ) : (
+          <ChevronDown
+            size={18}
+            color={theme.colors.textMuted}
+            style={expanded ? styles.flipped : undefined}
+          />
+        )
+      ) : null}
     </>
   );
   if (!onPress) return <View style={styles.row}>{content}</View>;
@@ -375,15 +522,41 @@ function DirectoryRow({ name, detail, badge, expanded, onPress }: {
 const styles = StyleSheet.create({
   list: { gap: 10 },
   item: { padding: 0 },
-  row: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
+  row: {
+    minHeight: 62,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+  },
   copy: { flex: 1, minWidth: 0, gap: 2 },
-  name: { color: theme.colors.text, fontFamily: theme.fonts.label, fontSize: 17 },
+  name: {
+    color: theme.colors.text,
+    fontFamily: theme.fonts.label,
+    fontSize: 17,
+  },
   pressed: { opacity: 0.85 },
   flipped: { transform: [{ rotate: "180deg" }] },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
+  },
   teamHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
-  back: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", minHeight: 44, gap: 8 },
-  backText: { color: theme.colors.accent, fontFamily: theme.fonts.label, fontSize: 15 },
+  back: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    minHeight: 44,
+    gap: 8,
+  },
+  backText: {
+    color: theme.colors.accent,
+    fontFamily: theme.fonts.label,
+    fontSize: 15,
+  },
 });
 
 export function PageState({
@@ -405,7 +578,9 @@ export function PageState({
 }) {
   return (
     <>
-      {query.error || !query.data || (empty && !query.data.pages.some((page) => page.data.length)) ? (
+      {query.error ||
+      !query.data ||
+      (empty && !query.data.pages.some((page) => page.data.length)) ? (
         <QueryState
           loading={!query.data && query.isFetching}
           error={query.error}
@@ -417,7 +592,7 @@ export function PageState({
         <ActionButton
           variant="secondary"
           loading={query.isFetchingNextPage}
-          onPress={() => void query.fetchNextPage()}
+          onPress={() => query.fetchNextPage()}
         >
           {more}
         </ActionButton>

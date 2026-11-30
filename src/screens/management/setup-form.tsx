@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
+import { useRef, useState } from "react";
 import { Controller, useForm, type UseFormReturn } from "react-hook-form";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/action-button";
 import { DateTimeField } from "@/components/date-time-field";
@@ -11,7 +12,7 @@ import { AuthField } from "@/screens/auth/auth-field";
 import { LeagueChips, dashboardStyles as shared } from "@/screens/dashboard/ui";
 
 type Values = Record<string, string | string[]>;
-type Choice = { id: string; name: string };
+type Choice = { id: string; name: string; detail?: string };
 
 export type SetupAction = {
   title: string;
@@ -132,6 +133,7 @@ function SetupField({
   form: UseFormReturn<Values>;
   busy: boolean;
 }) {
+  const [expanded, setExpanded] = useState(true);
   if (field.dateTime) {
     return (
       <Controller
@@ -172,6 +174,7 @@ function SetupField({
     );
   }
   const choices = field.choices;
+  const limits = field.multiple;
   return (
     <Controller
       control={form.control}
@@ -198,24 +201,85 @@ function SetupField({
           : [input.value];
         return (
           <View>
-            <Text style={shared.body}>
-              {field.label}
-              {field.multiple
-                ? ` · ${selected.length}/${field.multiple.max}`
-                : ""}
-            </Text>
-            <LeagueChips
-              items={choices}
-              selected={field.multiple ? selected : selected[0]}
-              onSelect={(id) => {
-                if (busy) return;
-                if (!field.multiple) input.onChange(id);
-                else if (selected.includes(id))
-                  input.onChange(selected.filter((item) => item !== id));
-                else if (selected.length < field.multiple.max)
-                  input.onChange([...selected, id]);
-              }}
-            />
+            {limits ? (
+              <View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  onPress={() => setExpanded((current) => !current)}
+                  style={styles.choiceHeader}
+                >
+                  <View style={styles.choiceCopy}>
+                    <Text style={shared.cardTitle}>{field.label}</Text>
+                    <Text style={shared.body} accessibilityLiveRegion="polite">
+                      {selected.length} of {limits.max} selected
+                    </Text>
+                  </View>
+                  {expanded ? (
+                    <ChevronUp size={20} color={theme.colors.accent} />
+                  ) : (
+                    <ChevronDown size={20} color={theme.colors.accent} />
+                  )}
+                </Pressable>
+                {expanded ? (
+                  <View style={styles.choices}>
+                    {choices.map(({ id, name, detail }) => {
+                      const checked = selected.includes(id);
+                      const disabled =
+                        busy || (!checked && selected.length >= limits.max);
+                      return (
+                        <Pressable
+                          key={id}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked, disabled }}
+                          disabled={disabled}
+                          onPress={() =>
+                            input.onChange(
+                              checked
+                                ? selected.filter((item) => item !== id)
+                                : [...selected, id],
+                            )
+                          }
+                          style={[
+                            styles.choice,
+                            checked && styles.checkedChoice,
+                            disabled && styles.disabledChoice,
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.checkbox,
+                              checked && styles.checkedBox,
+                            ]}
+                          >
+                            {checked ? (
+                              <Check size={15} color={theme.colors.ink} />
+                            ) : null}
+                          </View>
+                          <View style={styles.choiceCopy}>
+                            <Text style={styles.choiceName}>{name}</Text>
+                            {detail ? (
+                              <Text style={shared.body}>{detail}</Text>
+                            ) : null}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </View>
+            ) : (
+              <>
+                <Text style={shared.body}>{field.label}</Text>
+                <LeagueChips
+                  items={choices}
+                  selected={selected[0]}
+                  onSelect={(id) => {
+                    if (!busy) input.onChange(id);
+                  }}
+                />
+              </>
+            )}
             {fieldState.error ? (
               <Text accessibilityRole="alert" style={styles.error}>
                 {fieldState.error.message}
@@ -236,6 +300,52 @@ export function integerBetween(min: number, max: number) {
 
 const styles = StyleSheet.create({
   form: { gap: 14 },
+  choiceHeader: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: theme.colors.surface,
+  },
+  choices: { gap: 6, marginVertical: 8 },
+  choice: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.deep,
+  },
+  checkedChoice: {
+    borderColor: theme.colors.accent,
+    backgroundColor: theme.colors.surface,
+  },
+  disabledChoice: { opacity: 0.6 },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: theme.colors.textMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkedBox: {
+    backgroundColor: theme.colors.accent,
+    borderColor: theme.colors.accent,
+  },
+  choiceCopy: { flex: 1 },
+  choiceName: {
+    color: theme.colors.text,
+    fontFamily: theme.fonts.label,
+    fontSize: 15,
+  },
   error: {
     color: theme.colors.warning,
     fontFamily: theme.fonts.label,

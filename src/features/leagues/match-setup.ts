@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/api/client";
 import { useAuth } from "@/providers/auth-provider";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { Page } from "./api";
 
 export type Team = { id: string; name: string; code: string; logo: string | null };
@@ -26,5 +26,36 @@ export function useSetupList<T>(path: string, enabled = true) {
     queryFn: async ({ pageParam, signal }) =>
       (await apiClient.get<Page<T>>(path, { params: { page: pageParam }, signal })).data,
     getNextPageParam: (last) => last.data.length === last.pageSize ? last.page + 1 : undefined,
+  });
+}
+
+export function useLineupRoster(path: string, teamId: string, enabled = true) {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ["match-setup", session.user?.id, path, "lineup-roster", teamId],
+    enabled: enabled && session.status === "signed-in",
+    queryFn: async ({ signal }) => {
+      const registrations: Registration[] = [];
+      let page = 1;
+      for (;;) {
+        const { data } = await apiClient.get<Page<Registration>>(path, {
+          params: { page, teamId },
+          signal,
+        });
+        registrations.push(...data.data);
+        if (data.data.length < data.pageSize) return registrations;
+        page += 1;
+      }
+    },
+  });
+}
+
+export function useActiveRosterCount(path: string, enabled: boolean) {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ["match-setup", session.user?.id, path, "active-count"],
+    enabled: enabled && session.status === "signed-in",
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<{ count: number }>(`${path}/count`, { signal })).data.count,
   });
 }

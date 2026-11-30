@@ -1,9 +1,9 @@
-import { Text } from "react-native";
-
 import { ActionButton } from "@/components/action-button";
 import type { Tournament } from "@/features/leagues/api";
 import {
+  cricketRoles,
   tournamentPath,
+  useLineupRoster,
   useSetupList,
   type Registration,
   type Team,
@@ -12,6 +12,7 @@ import type { Fixture } from "@/features/leagues/schedule";
 import { scorecardPath, useStaffScorecard } from "@/features/leagues/scoring";
 import { QueryState } from "@/screens/dashboard/query-state";
 import { dashboardStyles as shared } from "@/screens/dashboard/ui";
+import { Text } from "react-native";
 import { PageState } from "./roster-panel";
 import { integerBetween, SetupForm, type SetupAction } from "./setup-form";
 
@@ -31,7 +32,12 @@ export function FixtureSetup({
   const path = tournamentPath(tournament.leagueId, tournament.id);
   if (editor.kind === "lineup") {
     return (
-      <LineupSetup tournament={tournament} path={path} fixture={editor.fixture} onSaved={onSaved} />
+      <LineupSetup
+        tournament={tournament}
+        path={path}
+        fixture={editor.fixture}
+        onSaved={onSaved}
+      />
     );
   }
   return (
@@ -134,12 +140,15 @@ function LineupSetup({
   fixture: Fixture;
   onSaved: () => void;
 }) {
-  const scorecard = scorecardPath(tournament.leagueId, tournament.id, fixture.id);
-  const status = useStaffScorecard(scorecard);
-  const rosterQuery = useSetupList<Registration>(
-    `${path}/players`,
-    status.data === null,
+  const scorecard = scorecardPath(
+    tournament.leagueId,
+    tournament.id,
+    fixture.id,
   );
+  const status = useStaffScorecard(scorecard);
+  const playersPath = `${path}/players`;
+  const team1Query = useLineupRoster(playersPath, fixture.team1.id, !status.data);
+  const team2Query = useLineupRoster(playersPath, fixture.team2.id, !status.data);
   if (status.error || status.data === undefined) {
     return (
       <QueryState
@@ -157,20 +166,30 @@ function LineupSetup({
       </Text>
     );
   }
-  const roster = rosterQuery.data?.pages.flatMap((page) => page.data) ?? [];
-  const team1 = roster.filter(
-    (player) => player.isActive && player.teamId === fixture.team1.id,
-  );
-  const team2 = roster.filter(
-    (player) => player.isActive && player.teamId === fixture.team2.id,
-  );
+  const rosterError = team1Query.error ?? team2Query.error;
+  if (rosterError || !team1Query.data || !team2Query.data) {
+    return (
+      <QueryState
+        loading={team1Query.isFetching || team2Query.isFetching}
+        error={rosterError}
+        empty="Waiting for a connection to load both teams."
+        retry={() => {
+          if (team1Query.error || !team1Query.data) void team1Query.refetch();
+          if (team2Query.error || !team2Query.data) void team2Query.refetch();
+        }}
+      />
+    );
+  }
+  const team1 = team1Query.data.filter((player) => player.isActive);
+  const team2 = team2Query.data.filter((player) => player.isActive);
+  const choices = (players: Registration[]) =>
+    players.map(({ id, name, role }) => ({
+      id,
+      name,
+      detail: cricketRoles.find((item) => item.id === role)?.name ?? role,
+    }));
   return (
     <>
-      <PageState
-        query={rosterQuery}
-        empty="No tournament players registered."
-        more="More registrations"
-      />
       {team1.length >= 2 && team2.length >= 2 ? (
         <>
           <Text style={shared.body}>
@@ -194,13 +213,13 @@ function LineupSetup({
                 {
                   key: "team1",
                   label: fixture.team1.name,
-                  choices: team1,
+                  choices: choices(team1),
                   multiple: { min: 2, max: 11 },
                 },
                 {
                   key: "team2",
                   label: fixture.team2.name,
-                  choices: team2,
+                  choices: choices(team2),
                   multiple: { min: 2, max: 11 },
                 },
               ],
@@ -213,12 +232,17 @@ function LineupSetup({
             onSaved={onSaved}
           />
         </>
-      ) : rosterQuery.data ? (
+      ) : (
         <Text style={shared.body}>
-          Each team needs at least two active tournament registrations. Load
-          more registrations if available.
+          {[
+            team1.length < 2 && fixture.team1.name,
+            team2.length < 2 && fixture.team2.name,
+          ]
+            .filter(Boolean)
+            .join(" and ")}{" "}
+          need at least two active tournament players per team.
         </Text>
-      ) : null}
+      )}
       <ActionButton variant="secondary" onPress={() => void status.refetch()}>
         Refresh lineup status
       </ActionButton>

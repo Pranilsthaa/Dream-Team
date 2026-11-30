@@ -6,7 +6,7 @@ import { theme } from "@/constants/theme";
 import {
   tournamentPath,
   useSetupList,
-  type Registration,
+  useActiveRosterCount,
   type Team,
 } from "@/features/leagues/match-setup";
 import { useStaffSchedule } from "@/features/leagues/schedule";
@@ -31,7 +31,7 @@ export function OverviewScreen() {
     `${path}/teams`,
     Boolean(tournament),
   );
-  const rosterQuery = useSetupList<Registration>(
+  const rosterCountQuery = useActiveRosterCount(
     `${path}/players`,
     Boolean(tournament),
   );
@@ -40,10 +40,8 @@ export function OverviewScreen() {
   const fixtures = scheduleQuery.data?.pages.flatMap((page) => page.data) ?? [];
   const enrolledTeams =
     enrolledQuery.data?.pages.flatMap((page) => page.data) ?? [];
-  const roster = rosterQuery.data?.pages.flatMap((page) => page.data) ?? [];
 
   const published = Boolean(schedule?.publishedAt);
-  const activePlayers = roster.filter((player) => player.isActive);
   const activeFixtures = fixtures.filter(
     (fixture) =>
       fixture.status === "live" ||
@@ -57,14 +55,14 @@ export function OverviewScreen() {
     (fixture) => fixture.status === "live",
   ).length;
 
-  const overviewError = scheduleQuery.error ?? enrolledQuery.error ?? rosterQuery.error;
+  const overviewError = scheduleQuery.error ?? enrolledQuery.error ?? rosterCountQuery.error;
   const count = (query: { data: unknown; error: Error | null; hasNextPage: boolean }, total: number) => {
     if (!query.data || query.error) return "—";
     return query.hasNextPage ? `${total}+` : total;
   };
   const tiles = [
     { key: "teams", value: count(enrolledQuery, enrolledTeams.length), label: "Teams" },
-    { key: "players", value: count(rosterQuery, activePlayers.length), label: "Players" },
+    { key: "players", value: rosterCountQuery.error ? "—" : (rosterCountQuery.data ?? "—"), label: "Players" },
     { key: "fixtures", value: count(scheduleQuery, fixtures.length), label: "Fixtures" },
     { key: "live", value: count(scheduleQuery, liveCount), label: "Live" },
   ];
@@ -73,12 +71,12 @@ export function OverviewScreen() {
   const refreshing =
     scheduleQuery.isRefetching ||
     enrolledQuery.isRefetching ||
-    rosterQuery.isRefetching;
+    rosterCountQuery.isRefetching;
 
   const refreshAll = () => {
     void scheduleQuery.refetch();
     void enrolledQuery.refetch();
-    void rosterQuery.refetch();
+    void rosterCountQuery.refetch();
   };
 
   return (
