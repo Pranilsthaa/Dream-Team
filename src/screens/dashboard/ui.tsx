@@ -7,7 +7,6 @@ import {
   View,
   type ViewProps,
 } from "react-native";
-import { scoring, signed } from "./data";
 
 export function Card({ style, ...props }: ViewProps) {
   return <View {...props} style={[styles.card, style]} />;
@@ -74,26 +73,6 @@ export function LeagueChips({
     </ScrollView>
   );
 }
-export function Rules({ game }: { game: keyof typeof scoring }) {
-  return (
-    <View style={styles.rules}>
-      {scoring[game].map(([label, points]) => (
-        <View key={label} style={styles.rule}>
-          <Text style={styles.ruleText}>
-            {label}{" "}
-            <Text
-              style={{
-                color: points < 0 ? theme.colors.warning : theme.colors.accent,
-              }}
-            >
-              {signed(points)}
-            </Text>
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
 export const dashboardStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
   scroll: { paddingHorizontal: 18, paddingBottom: 28, paddingTop: 6 },
@@ -153,12 +132,4 @@ const styles = StyleSheet.create({
   },
   chipText: { fontFamily: fonts.label, fontSize: 14, color: colors.textMuted },
   selectedText: { color: colors.ink },
-  rules: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  rule: {
-    backgroundColor: colors.deep,
-    borderRadius: 10,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-  },
-  ruleText: { fontFamily: fonts.label, fontSize: 13, color: colors.text },
 });
