@@ -143,6 +143,8 @@ export type FantasyOverviewRound = {
   isLocked: boolean;
 };
 
+export type FantasyPoolTeam = { id: string; name: string; code: string };
+
 export type FantasyOverview = {
   tournamentId: string;
   tournamentName: string;
@@ -153,6 +155,7 @@ export type FantasyOverview = {
   entryName: string | null;
   editableRound: FantasyOverviewRound | null;
   rounds: FantasyOverviewRound[];
+  poolTeams?: FantasyPoolTeam[];
   ruleSet: Omit<FantasyRuleSet, "publishedAt">;
 };
 
