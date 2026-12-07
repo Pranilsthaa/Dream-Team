@@ -148,6 +148,7 @@ export type FantasyPoolTeam = { id: string; name: string; code: string };
 export type FantasyOverview = {
   tournamentId: string;
   tournamentName: string;
+  timezone?: string;
   isOpen: boolean;
   openedAt: IsoTimestamp | null;
   hasEntry: boolean;
@@ -297,6 +298,7 @@ export type FantasyStandingsPage = {
   tournamentId: string;
   groupId: string | null;
   groupName: string | null;
+  isOwner?: boolean;
   pointsPending: boolean;
   myStanding: FantasyStandingRow | null;
   data: FantasyStandingRow[];

@@ -1,5 +1,6 @@
 import { ActionButton } from "@/components/action-button";
 import { useLeagues } from "@/features/leagues/hooks";
+import { usePendingFantasyInvite } from "@/features/fantasy/pending-invite";
 import { QueryState } from "@/screens/dashboard/query-state";
 import {
   SectionHeading,
@@ -10,6 +11,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 export function WorkspaceScreen() {
   const leagues = useLeagues();
+  const invite = usePendingFantasyInvite((state) => state.pending);
+  if (invite) return <Redirect href="/fantasy-invite" />;
   if (leagues.data) {
     const managesLeague = leagues.data.pages.some(
       (page) => page.data.length > 0,

@@ -11,6 +11,7 @@ export class ApiError extends Error {
     readonly kind: ApiErrorKind,
     readonly messages: readonly string[] = [],
     readonly retryAfterSeconds?: number,
+    readonly details?: { code?: string; tournamentId?: string },
   ) {
     super(message);
   }
@@ -48,5 +49,8 @@ export function toApiError(error: unknown): ApiError {
   if (status === 429) {
     return new ApiError('Too many attempts. Please wait before trying again.', status, 'http', messages, retryAfter);
   }
-  return new ApiError(messages.join('\n') || 'The request could not be completed.', status, 'http', messages, retryAfter);
+  const details = data && typeof data === 'object' && typeof data.code === 'string'
+    ? { code: data.code, tournamentId: typeof data.tournamentId === 'string' ? data.tournamentId : undefined }
+    : undefined;
+  return new ApiError(messages.join('\n') || 'The request could not be completed.', status, 'http', messages, retryAfter, details);
 }

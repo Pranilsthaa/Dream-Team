@@ -11,6 +11,7 @@ import { useStore } from "zustand";
 
 import { bindApiSession } from "@/lib/api/client";
 import { useSpectatorSelection } from "@/features/leagues/spectator-selection";
+import { usePendingFantasyInvite } from "@/features/fantasy/pending-invite";
 import { authApi } from "@/features/auth/api";
 import { SessionController } from "@/features/auth/session-controller";
 import { createSessionStorage } from "@/features/auth/session-storage";
@@ -27,6 +28,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const release = bindApiSession(controller);
     const unsubscribe = controller.store.subscribe((next, previous) => {
       if (previous.user?.id !== next.user?.id) {
+        const invite = usePendingFantasyInvite.getState().pending;
+        if (invite?.accountId && invite.accountId !== next.user?.id) {
+          usePendingFantasyInvite.setState({ pending: null });
+        }
         useSpectatorSelection.getState().select(null);
         client.cancelQueries();
         client.removeQueries();

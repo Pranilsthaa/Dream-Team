@@ -84,6 +84,10 @@ function AuthNavigator() {
           name="leagues"
           options={{ ...secondaryHeader, title: "My leagues" }}
         />
+        <Stack.Screen
+          name="fantasy-group"
+          options={{ ...secondaryHeader, title: "Private group" }}
+        />
         <Stack.Screen name="account" />
         <Stack.Screen name="workspace" />
         <Stack.Screen name="manage-matches" />
@@ -97,6 +101,7 @@ function AuthNavigator() {
           options={{ ...secondaryHeader, title: "Scorecard" }}
         />
       </Stack.Protected>
+      <Stack.Screen name="fantasy-invite" options={{ ...secondaryHeader, title: "Join with code" }} />
     </Stack>
   );
 }

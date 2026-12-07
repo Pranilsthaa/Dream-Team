@@ -1,4 +1,5 @@
 import { Check, ChevronDown, Shirt } from "lucide-react-native";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -8,9 +9,12 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
 import { createRequestId, formatMoney, fromCents, isConflict, isNotFound } from "@/features/fantasy/format";
 import { useFantasyEntry, useFantasyOverview, useSaveFantasySquad } from "@/features/fantasy/hooks";
+import { isFantasyId } from "@/features/fantasy/invite-link";
+import { continueInviteAfterSquad, usePendingFantasyInvite } from "@/features/fantasy/pending-invite";
 import type { FantasyOverview, FantasyOverviewRound, FantasyPoolPlayer, SaveSquadInput } from "@/features/fantasy/types";
 import { useSpectatorTournament } from "@/features/leagues/spectator";
 import { ApiError } from "@/lib/api/api-error";
+import { useAuth } from "@/providers/auth-provider";
 import { AuthField } from "@/screens/auth/auth-field";
 import { draftPicks, makePoolPick, makeSquadDraft, reviewSquad, type SquadDraft } from "./fantasy-squad-draft";
 import { FantasyPoolPicker, FantasyTransferHistory, squadRoleLabel } from "./fantasy-squad-sheets";
@@ -22,7 +26,11 @@ type Panel = { kind: "rounds" | "history" } | { kind: "player" | "pool" | "lineu
 type SaveFeedback = { message: string; resolution?: "reload" | "retry" };
 
 export function SquadScreen() {
+  const { tournamentId: target } = useLocalSearchParams<{ tournamentId?: string }>();
   const { tournament, query } = useSpectatorTournament();
+  if (isFantasyId(target)) {
+    return <TournamentSquad key={target} tournamentId={target} />;
+  }
   return (
     <View style={shared.screen}>
       {tournament ? (
@@ -41,7 +49,7 @@ export function SquadScreen() {
   );
 }
 
-function TournamentSquad({ tournamentId, timezone }: { tournamentId: string; timezone: string }) {
+function TournamentSquad({ tournamentId, timezone }: { tournamentId: string; timezone?: string }) {
   const overview = useFantasyOverview(tournamentId);
   const data = overview.data;
   const defaultRound = data?.editableRound ?? data?.rounds.at(-1);
@@ -58,7 +66,7 @@ function TournamentSquad({ tournamentId, timezone }: { tournamentId: string; tim
   }
 
   return <TournamentRounds overview={data} overviewError={overview.error}
-    defaultRound={defaultRound} timezone={timezone} refreshOverview={overview.refetch} />;
+    defaultRound={defaultRound} timezone={data.timezone ?? timezone ?? "UTC"} refreshOverview={overview.refetch} />;
 }
 
 type OverviewState = {
@@ -90,6 +98,9 @@ function RoundSquad({
   chooseRound: (id: string) => void;
 }) {
   const { tournamentId, ruleSet } = overview;
+  const { session } = useAuth();
+  const invite = usePendingFantasyInvite((state) => state.pending);
+  const joiningGroup = invite?.squadTournamentId === tournamentId && invite.accountId === session.user?.id;
   const entry = useFantasyEntry(tournamentId, round.id);
   const save = useSaveFantasySquad(tournamentId);
   const [baseline, setBaseline] = useState(entry.data);
@@ -182,6 +193,7 @@ function RoundSquad({
       reset(makeSquadDraft(ruleSet, result));
       setRetryInput(undefined);
       setSaved(true);
+      if (continueInviteAfterSquad(tournamentId, session.user?.id)) router.replace("/fantasy-invite");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save your squad.";
       const ambiguous = error instanceof ApiError && (error.kind === "network" || error.kind === "timeout" || error.status >= 500);
@@ -246,6 +258,7 @@ function RoundSquad({
           <View style={styles.header}>
             <View style={styles.grow}>
               <Text accessibilityRole="header" style={shared.cardTitle}>{round.name}</Text>
+              {joiningGroup ? <Text style={shared.body}>{overview.tournamentName}</Text> : null}
               <Text style={shared.body}>Round {round.number} · {status}</Text>
             </View>
             <ActionButton size="compact" variant="secondary" disabled={busy || Boolean(retryInput)}
@@ -259,6 +272,12 @@ function RoundSquad({
           ) : null}
           {overview.hasEntry || authoritative ? (
             <ActionButton variant="secondary" size="compact" onPress={() => setPanel({ kind: "history" })}>Transfer history</ActionButton>
+          ) : null}
+          {joiningGroup ? (
+            authoritative ? <ActionButton variant="secondary" disabled={busy} onPress={() => {
+              if (continueInviteAfterSquad(tournamentId, session.user?.id)) router.replace("/fantasy-invite");
+            }}>Continue joining group</ActionButton>
+            : <Text style={shared.body}>Save your squad to continue joining the private group.</Text>
           ) : null}
         </Card>
 

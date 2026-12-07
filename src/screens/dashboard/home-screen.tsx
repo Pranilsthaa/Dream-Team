@@ -21,7 +21,7 @@ const actions: { label: string; icon: IconName }[] = [
   { label: "Add players", icon: "players" },
 ];
 
-type Sheet = "points" | "rules" | "join";
+type Sheet = "points" | "rules";
 
 export function HomeScreen() {
   const { tournament, query } = useSpectatorTournament();
@@ -110,8 +110,9 @@ function TournamentFantasy({ tournamentId, timezone }: { tournamentId: string; t
                   {actions.map(({ label, icon }) => (
                     <Pressable key={label} accessibilityRole="button" style={styles.action}
                       onPress={() => {
-                        if (icon === "link") setSheet("join");
-                        else router.navigate(icon === "plus" ? "/leagues" : "/squad");
+                        if (icon === "link") router.navigate("/fantasy-invite");
+                        else if (icon === "plus") router.navigate({ pathname: "/leagues", params: { create: "group" } });
+                        else router.navigate("/squad");
                       }}>
                       <DashboardIcon name={icon} size={24} />
                       <Text style={styles.actionLabel}>{label}</Text>
@@ -124,13 +125,12 @@ function TournamentFantasy({ tournamentId, timezone }: { tournamentId: string; t
         )}
       </ScrollView>
       <BottomSheet open={Boolean(overview && sheet)} onClose={() => setSheet(null)}
-        title={sheet === "points" ? "Points breakdown" : sheet === "join" ? "Join with code" : "How points work"}>
+        title={sheet === "points" ? "Points breakdown" : "How points work"}>
         {sheet === "points" && overview?.hasEntry ? (
           <FantasyPointsBreakdown points={points.data} rules={overview.ruleSet.scoringRules}
             loading={points.isLoading} error={points.error} onRefresh={() => void points.refetch()} />
         ) : null}
         {sheet === "rules" && overview ? <PublishedRules rules={overview.ruleSet} /> : null}
-        {sheet === "join" ? <Text style={shared.body}>Joining with an invite code is coming soon.</Text> : null}
       </BottomSheet>
     </View>
   );

@@ -351,6 +351,8 @@ export function useSaveFantasySquad(tournamentId: string) {
       fantasyKeys.entryAll(userId, tournamentId),
       fantasyKeys.transfers(userId, tournamentId),
       fantasyKeys.standings(userId, tournamentId),
+      fantasyKeys.groups(userId, tournamentId),
+      fantasyKeys.groupStandingsAll(userId, tournamentId),
     ],
     (userId) => fantasyKeys.entryAll(userId, tournamentId),
   );
