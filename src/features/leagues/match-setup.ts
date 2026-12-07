@@ -11,7 +11,12 @@ export const cricketRoles = [
   { id: "WK", name: "Wicketkeeper" },
 ];
 export type Player = { id: string; name: string; role: string; age: string | null };
-export type Registration = Player & { playerId: string; teamId: string; isActive: boolean };
+export type Registration = Player & {
+  playerId: string;
+  teamId: string;
+  isActive: boolean;
+  price?: string | null;
+};
 
 export function tournamentPath(leagueId: string, tournamentId: string) {
   return `/leagues/${leagueId}/tournaments/${tournamentId}`;

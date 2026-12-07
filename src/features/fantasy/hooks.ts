@@ -318,7 +318,11 @@ export function useUpdateFantasyPlayers(leagueId: string, tournamentId: string) 
   return useSetupMutation(
     "players", leagueId, tournamentId,
     (players: FantasyPlayerPricingItem[]) => fantasyApi.updatePlayers(leagueId, tournamentId, players),
-    (userId) => [fantasyKeys.poolAll(userId, tournamentId)],
+    (userId) => [
+      fantasyKeys.poolAll(userId, tournamentId),
+      ["match-setup", userId, `/leagues/${leagueId}/tournaments/${tournamentId}/players`],
+      ["match-setup", userId, `/leagues/${leagueId}/tournaments/${tournamentId}/players/count`],
+    ],
   );
 }
 

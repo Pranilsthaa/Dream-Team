@@ -1,6 +1,6 @@
 # Dream-Team project memory
 
-Updated: 2026-11-17 (Asia/Kathmandu).
+Updated: 2026-12-07 (Asia/Kathmandu).
 
 ## Product
 
@@ -284,3 +284,15 @@ is in [matches-implementation-plan.md](./matches-implementation-plan.md).
 - Tap **Live scoring** eight times to open the simulator. It previews the requested additional overs locally. **Sync to server** sends one versioned request to `POST …/scorecard/actions/bulk`. The backend validates the entire batch and commits it atomically. The app refreshes the scorecard after syncing or if the response is uncertain.
 - **Publish result** is available to league owners and active admins after both innings close. The server independently enforces league permissions. Successful publication creates the official scorecard revision, marks the fixture complete, and refreshes the schedule and standings. Standings use `GET /api/tournaments/:tournamentId/reports/standings` once the schedule is published and show rank, played, won, lost, net run rate, and points. The frontend publication button submits completed results. The API also supports abandoned results and correction workflows.
 - The latest app lint and TypeScript checks passed. Existing backend Swagger and cricket suites passed for the API changes. Live database writes and device interactions for the new flows remain unverified.
+
+## Tournament fantasy implementation (2026-12-07)
+
+The current plan is in [fantasy-frontend-setup.md](./fantasy-frontend-setup.md), with the [API wiring guide](./fantasy-wiring.md) at the project root. Pause for user review after each checkpoint.
+
+- **Checkpoint 1, API and query layer, approved.** `src/features/fantasy/` contains typed wrappers and TanStack Query hooks for all 24 fantasy operations. Query keys include the account and tournament. Pending points and standings poll every 15 seconds. Squad conflicts invalidate the cached entry. Decimal formatters and a UUID generator are available for participant squad saves. The future squad UI must reuse the UUID when retrying a transfer with the same payload.
+- **Checkpoint 2, organizer setup and queue.** Match Centre → Setup opens `/manage-matches/fantasy` for the selected tournament. League owners and admins can configure squad and scoring rules, create or edit unlocked rounds, delete empty unlocked rounds, batch-edit the displayed player roster page, open entries, and process the scoring queue. Scorers can view setup and queue status. Opening entries freezes rules and player prices. Eligibility remains editable while the tournament allows setup writes. Publish conflicts display the API's validation message.
+- **Fixture assignments.** Match Centre → Schedule lets owners and admins assign, change, or remove the round on upcoming fixtures. The picker uses server-reported round locks and only offers unlocked rounds with deadlines at or before the fixture start. The server applies its own clock and validates every write.
+- **Backend contract.** The sibling `b` workspace adds nullable `roundId` to staff schedule fixtures, nullable decimal-string `price` to staff roster rows, and `matchNumber` to scoring runs. The public schedule keeps its existing response shape. These fields use existing database columns and need no migration.
+- **Verification.** Frontend lint and typecheck, Android/iOS/web bundle exports, backend typecheck, and nine backend Swagger and cricket tests passed. The running Swagger document exposes the updated staff contracts. Authenticated organizer writes and device interactions remain unverified.
+
+Checkpoint 3, the participant squad builder, is pending user review of checkpoint 2.

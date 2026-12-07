@@ -6,6 +6,7 @@ import type { Match, Page } from "./api";
 type FixtureTeam = Omit<Match["team1"], "logo"> & { id: string; logo: string | null };
 export type Fixture = Omit<Match, "team1" | "team2"> & {
   hasScorecard?: boolean;
+  roundId?: string | null;
   team1: FixtureTeam;
   team2: FixtureTeam;
 };

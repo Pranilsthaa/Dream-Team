@@ -113,6 +113,7 @@ export type ScoringRunStatus =
 export type ScoringRun = {
   id: string;
   matchId: string;
+  matchNumber?: number;
   roundId: string;
   revisionId: string;
   ruleSetId: string;

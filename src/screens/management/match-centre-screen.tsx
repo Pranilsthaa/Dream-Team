@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ClipboardList,
   LayoutGrid,
+  Settings2,
   Trophy,
   Users,
 } from "lucide-react-native";
@@ -75,6 +76,7 @@ const tabs: TabDefinition[] = [
   { route: "schedule", label: "Schedule", Icon: Calendar },
   { route: "standings", label: "Standings", Icon: ChartNoAxesColumnIncreasing },
   { route: "results", label: "Results", Icon: Trophy },
+  { route: "fantasy", label: "Setup", Icon: Settings2 },
 ];
 
 const SAVED_TOASTS: Record<string, string> = {
@@ -494,6 +496,7 @@ function LeagueTabsLayout({
               name={route}
               options={{
                 title: label,
+                tabBarAccessibilityLabel: route === "fantasy" ? "Fantasy setup" : label,
                 tabBarIcon: ({ color }) => {
                   const tint =
                     typeof color === "string" ? color : theme.colors.textMuted;
