@@ -13,6 +13,9 @@ import { theme } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/providers/auth-provider";
 import { QueryProvider } from "@/providers/query-provider";
 
+SplashScreen.setOptions({
+  fade: true,
+});
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -73,8 +76,14 @@ function AuthNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={session.status === "signed-in"} redirectTo="/">
         <Stack.Screen name="(main)" />
-        <Stack.Screen name="squad" options={{ ...secondaryHeader, title: "My squad" }} />
-        <Stack.Screen name="leagues" options={{ ...secondaryHeader, title: "My leagues" }} />
+        <Stack.Screen
+          name="squad"
+          options={{ ...secondaryHeader, title: "My squad" }}
+        />
+        <Stack.Screen
+          name="leagues"
+          options={{ ...secondaryHeader, title: "My leagues" }}
+        />
         <Stack.Screen name="account" />
         <Stack.Screen name="workspace" />
         <Stack.Screen name="manage-matches" />
@@ -83,7 +92,10 @@ function AuthNavigator() {
           options={{ animation: "ios_from_right" }}
         />
         <Stack.Screen name="score-match" />
-        <Stack.Screen name="match-scorecard" options={{ ...secondaryHeader, title: "Scorecard" }} />
+        <Stack.Screen
+          name="match-scorecard"
+          options={{ ...secondaryHeader, title: "Scorecard" }}
+        />
       </Stack.Protected>
     </Stack>
   );
