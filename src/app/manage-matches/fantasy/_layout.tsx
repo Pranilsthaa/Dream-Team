@@ -1,0 +1,18 @@
+import { Stack } from "expo-router/stack";
+
+import { theme } from "@/constants/theme";
+
+export const unstable_settings = { initialRouteName: "index" };
+
+export default function FantasySetupLayout() {
+  return (
+    <Stack screenOptions={{
+      headerStyle: { backgroundColor: theme.colors.deep },
+      headerTintColor: theme.colors.text,
+      contentStyle: { backgroundColor: theme.colors.background },
+    }}>
+      <Stack.Screen name="index" options={{ headerShown: false, title: "Setup" }} />
+      <Stack.Screen name="player-pool" options={{ title: "Player pool" }} />
+    </Stack>
+  );
+}

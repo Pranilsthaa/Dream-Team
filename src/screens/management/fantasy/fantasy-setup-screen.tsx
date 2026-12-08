@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -14,30 +15,26 @@ import {
   useFantasySetup,
   usePublishFantasy,
   useSaveFantasyRules,
-  useUpdateFantasyPlayers,
 } from "@/features/fantasy/hooks";
 import { fantasyKeys } from "@/features/fantasy/keys";
 import type { FantasyRuleSet, FantasySetup, ScoringRunStatus } from "@/features/fantasy/types";
 import type { Tournament } from "@/features/leagues/api";
-import { tournamentPath, useSetupList, type Registration } from "@/features/leagues/match-setup";
 import { useAuth } from "@/providers/auth-provider";
 import { QueryState } from "@/screens/shared/query-state";
 import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import {
   FantasyFormError,
-  FantasyPricingForm,
   FantasyRoundForm,
   FantasyRulesForm,
   fantasyRoleLabel,
 } from "./fantasy-forms";
 import { MatchCentreTabScroll, useMatchCentre } from "@/screens/management/match-centre-screen";
-import { NoticeBanner, PageHeader, StatusPill, formatFixtureDateTime, type StatusTone } from "@/screens/management/match-centre-ui";
+import { PageHeader, StatusPill, formatFixtureDateTime, type StatusTone } from "@/screens/management/match-centre-ui";
 
 type Editor =
   | { kind: "rules" }
   | { kind: "round"; roundId?: string }
   | { kind: "delete-round"; roundId: string }
-  | { kind: "pricing"; players: Registration[] }
   | { kind: "publish" };
 
 const runTone: Record<ScoringRunStatus, StatusTone> = {
@@ -58,10 +55,8 @@ export function FantasySetupScreen() {
   function refresh() {
     if (!tournament || !session.user) return;
     const userId = session.user.id;
-    const rosterPath = `${tournamentPath(league.id, tournament.id)}/players`;
     void client.invalidateQueries({ queryKey: fantasyKeys.setup(userId, tournament.id, league.id) });
     void client.invalidateQueries({ queryKey: fantasyKeys.scoringRuns(userId, tournament.id, league.id) });
-    void client.invalidateQueries({ queryKey: ["match-setup", userId, rosterPath] });
   }
 
   return (
@@ -98,20 +93,13 @@ function SetupContent({
   const { showToast } = useMatchCentre();
   const { leagueId, id: tournamentId, timezone } = tournament;
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
 
-  const roster = useSetupList<Registration>(`${tournamentPath(leagueId, tournamentId)}/players`);
   const saveRules = useSaveFantasyRules(leagueId, tournamentId);
   const createRound = useCreateFantasyRound(leagueId, tournamentId);
   const editRound = useEditFantasyRound(leagueId, tournamentId);
   const deleteRound = useDeleteFantasyRound(leagueId, tournamentId);
-  const savePlayers = useUpdateFantasyPlayers(leagueId, tournamentId);
   const publish = usePublishFantasy(leagueId, tournamentId);
 
-  const pages = roster.data?.pages ?? [];
-  const currentIndex = Math.min(pageIndex, Math.max(0, pages.length - 1));
-  const page = pages[currentIndex];
-  const players = page?.data ?? [];
   const selectedRound = editor && "roundId" in editor
     ? setup.rounds.find(({ id }) => id === editor.roundId)
     : undefined;
@@ -121,19 +109,7 @@ function SetupContent({
     showToast(message);
   }
 
-  async function nextRosterPage() {
-    if (currentIndex + 1 < pages.length) {
-      setPageIndex(currentIndex + 1);
-      return;
-    }
-    const result = await roster.fetchNextPage({ cancelRefetch: false });
-    if (result.data?.pages[currentIndex + 1]?.data.length) {
-      setPageIndex(currentIndex + 1);
-    }
-  }
-
   const title = editor?.kind === "rules" ? "Scoring and squad rules"
-    : editor?.kind === "pricing" ? "Edit player pool"
     : editor?.kind === "delete-round" ? "Delete round"
     : editor?.kind === "publish" ? "Open fantasy entries"
     : editor?.kind === "round" && editor.roundId ? "Edit round"
@@ -209,35 +185,9 @@ function SetupContent({
         <Text style={shared.body}>
           {setup.poolSummary.activeRegistrations} eligible of {setup.poolSummary.totalRegistrations} registered · {setup.poolSummary.pricedActiveRegistrations} eligible with prices
         </Text>
-        {roster.error || !players.length ? (
-          <QueryState loading={!page && roster.isFetching} error={roster.error}
-            empty="No players registered for this tournament." retry={() => void roster.refetch()} />
-        ) : null}
-        {players.some(({ price }) => price === undefined) ? (
-          <NoticeBanner>The API needs the updated staff roster response to show and edit prices.</NoticeBanner>
-        ) : null}
-        {players.map((player) => (
-          <View key={player.id} style={styles.row}>
-            <View style={styles.grow}>
-              <Text style={shared.cardTitle}>{player.name}</Text>
-              <Text style={shared.body}>{fantasyRoleLabel(player.role)} · {formatMoney(player.price)}</Text>
-            </View>
-            <StatusPill label={player.isActive ? "Eligible" : "Ineligible"} tone={player.isActive ? "ok" : "default"} />
-          </View>
-        ))}
-        {canEdit && players.length ? (
-          <ActionButton variant="secondary" onPress={() => setEditor({ kind: "pricing", players })}>Edit this page</ActionButton>
-        ) : null}
-        {pages.length > 1 || roster.hasNextPage ? (
-          <View style={styles.row}>
-            <ActionButton size="compact" variant="secondary" disabled={currentIndex === 0}
-              onPress={() => setPageIndex(currentIndex - 1)}>Previous</ActionButton>
-            <Text style={shared.body}>Page {currentIndex + 1}</Text>
-            <ActionButton size="compact" variant="secondary"
-              disabled={!roster.hasNextPage && currentIndex + 1 >= pages.length}
-              loading={roster.isFetchingNextPage} onPress={() => void nextRosterPage()}>Next</ActionButton>
-          </View>
-        ) : null}
+        <ActionButton variant="secondary" onPress={() => router.push("/manage-matches/fantasy/player-pool")}>
+          View player pool
+        </ActionButton>
       </Card>
 
       <ScoringQueue tournament={tournament} canDrain={canDrain} />
@@ -267,10 +217,6 @@ function SetupContent({
               Delete round
             </ActionButton>
           </View>
-        ) : null}
-        {editor?.kind === "pricing" ? (
-          <FantasyPricingForm players={editor.players} frozen={setup.isFrozen}
-            onSave={savePlayers.mutateAsync} onSaved={() => finish("Player pool saved")} />
         ) : null}
         {editor?.kind === "publish" ? (
           <View style={styles.section}>
