@@ -1,1 +1,1 @@
-export { MatchScorecardScreen as default } from "@/screens/dashboard/match-scorecard-screen";
+export { MatchScorecardScreen as default } from "@/screens/matches/match-scorecard-screen";

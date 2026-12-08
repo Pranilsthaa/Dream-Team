@@ -2,8 +2,8 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/action-button";
 import { useStaffSchedule } from "@/features/leagues/schedule";
-import { QueryState } from "@/screens/dashboard/query-state";
-import { Card, dashboardStyles as shared } from "@/screens/dashboard/ui";
+import { QueryState } from "@/screens/shared/query-state";
+import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import {
   MatchCentreTabScroll,
   useMatchCentre,
@@ -17,7 +17,7 @@ import {
   formatFixtureDateTime,
 } from "./match-centre-ui";
 
-import { FixtureAction } from "./fixture-action";
+import { FixtureAction } from "@/screens/management/schedule/fixture-action";
 
 export function ResultsScreen() {
   const { league, tournament, wide } = useMatchCentre();

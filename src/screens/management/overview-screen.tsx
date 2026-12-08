@@ -10,8 +10,8 @@ import {
   type Team,
 } from "@/features/leagues/match-setup";
 import { useStaffSchedule } from "@/features/leagues/schedule";
-import { QueryState } from "@/screens/dashboard/query-state";
-import { Card, dashboardStyles as shared } from "@/screens/dashboard/ui";
+import { QueryState } from "@/screens/shared/query-state";
+import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import { MatchCentreTabScroll, useMatchCentre } from "./match-centre-screen";
 import {
   MatchTitle,

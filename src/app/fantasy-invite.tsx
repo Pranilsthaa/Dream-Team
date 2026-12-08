@@ -1,1 +1,1 @@
-export { FantasyInviteScreen as default } from "@/screens/dashboard/fantasy-invite-screen";
+export { FantasyInviteScreen as default } from "@/screens/fantasy/groups/fantasy-invite-screen";

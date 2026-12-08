@@ -1,1 +1,1 @@
-export { TournamentTeamScreen as default } from "@/screens/management/roster-panel";
+export { TournamentTeamScreen as default } from "@/screens/management/teams/roster-panel";

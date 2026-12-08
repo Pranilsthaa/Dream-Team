@@ -46,11 +46,11 @@ import {
 } from "@/features/leagues/hooks";
 import { useStaffSchedule, type Fixture } from "@/features/leagues/schedule";
 import { useAuth } from "@/providers/auth-provider";
-import { LeagueForm } from "@/screens/dashboard/league-form";
-import { QueryState } from "@/screens/dashboard/query-state";
-import { dashboardStyles as shared } from "@/screens/dashboard/ui";
+import { LeagueForm } from "@/screens/leagues/league-form";
+import { QueryState } from "@/screens/shared/query-state";
+import { dashboardStyles as shared } from "@/screens/shared/ui";
 
-import { FixtureSetup, type FixtureEditor } from "./fixture-setup";
+import { FixtureSetup, type FixtureEditor } from "@/screens/management/schedule/fixture-setup";
 import {
   ChecklistRow,
   EmptyCard,

@@ -20,7 +20,7 @@ Create a dedicated `src/features/fantasy/` module mirroring `src/features/league
 
 Extend `src/app/manage-matches/` and `src/screens/management/` so league owners/admins can configure and launch fantasy.
 
-**Files:** new `src/app/manage-matches/fantasy.tsx` and `src/screens/management/fantasy-setup-screen.tsx` (plus round picker hook-in on `schedule-screen.tsx`).
+**Files:** new `src/app/manage-matches/fantasy.tsx` and `src/screens/management/fantasy/fantasy-setup-screen.tsx` (plus round picker hook-in on `schedule-screen.tsx`).
 
 **Work:**
 

@@ -1,1 +1,1 @@
-export { MatchesScreen as default } from "@/screens/dashboard/matches-screen";
+export { MatchesScreen as default } from "@/screens/matches/matches-screen";

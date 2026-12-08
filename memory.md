@@ -310,3 +310,9 @@ The current plan is in [fantasy-frontend-setup.md](./fantasy-frontend-setup.md),
 - **Checkpoint 5 verification.** App lint, frontend and backend typechecks, Android/iOS/web bundle exports, and nine backend tests passed. Android autolinking found Expo Clipboard. Local checks covered invite-link parsing, account and tournament scoping, and backend decisions for missing squads, full or expired invites, revoked invites, and existing members. Native share, clipboard, and authenticated admission remain unverified on device.
 
 All five fantasy implementation checkpoints are implemented. Checkpoint 5 is ready for review.
+
+## Screen organization
+
+Expo Router entries in `src/app/` import presentation modules from `src/screens/`. The main tab layout lives in `main/`. Participant flows live in `fantasy/home/`, `fantasy/squad/`, `fantasy/groups/`, `matches/`, and `leagues/`. The workspace picker lives in `workspace/`. Match Centre keeps its shell and tab-level UI in `management/`, with folders for fantasy setup, schedule, teams, and scoring. Components reused by multiple screen areas, including tournament selection and paginated query feedback, live in `screens/shared/`.
+
+Keep screen-specific forms and panels with the flow that uses them. Squad draft construction and review live in `src/features/fantasy/squad-draft.ts`, alongside the fantasy types and calculations. Shared numeric form validation lives in `src/lib/form-validation.ts`.

@@ -9,7 +9,7 @@ import { DateTimeField } from "@/components/date-time-field";
 import { theme } from "@/constants/theme";
 import { apiClient } from "@/lib/api/client";
 import { AuthField } from "@/screens/auth/auth-field";
-import { LeagueChips, dashboardStyles as shared } from "@/screens/dashboard/ui";
+import { LeagueChips, dashboardStyles as shared } from "@/screens/shared/ui";
 
 type Values = Record<string, string | string[]>;
 type Choice = { id: string; name: string; detail?: string };
@@ -290,12 +290,6 @@ function SetupField({
       }}
     />
   );
-}
-
-export function integerBetween(min: number, max: number) {
-  return (value: string) =>
-    (/^\d+$/.test(value) && Number(value) >= min && Number(value) <= max) ||
-    `Enter a whole number from ${min} to ${max}.`;
 }
 
 const styles = StyleSheet.create({

@@ -1,1 +1,1 @@
-export { LiveScoringScreen as default } from "@/screens/management/live-scoring-screen";
+export { LiveScoringScreen as default } from "@/screens/management/scoring/live-scoring-screen";

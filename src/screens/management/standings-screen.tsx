@@ -5,8 +5,8 @@ import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
 import { useStaffSchedule } from "@/features/leagues/schedule";
 import { useStandings } from "@/features/leagues/standings";
-import { QueryState } from "@/screens/dashboard/query-state";
-import { Card, dashboardStyles as shared } from "@/screens/dashboard/ui";
+import { QueryState } from "@/screens/shared/query-state";
+import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import { MatchCentreTabScroll, useMatchCentre } from "./match-centre-screen";
 import { EmptyCard, PageHeader } from "./match-centre-ui";
 

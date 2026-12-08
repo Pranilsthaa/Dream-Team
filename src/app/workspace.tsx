@@ -1,1 +1,1 @@
-export { WorkspaceScreen as default } from "@/screens/management/workspace-screen";
+export { WorkspaceScreen as default } from "@/screens/workspace/workspace-screen";

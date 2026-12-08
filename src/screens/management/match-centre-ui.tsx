@@ -6,7 +6,7 @@ import Svg, { Polygon } from "react-native-svg";
 
 import { theme } from "@/constants/theme";
 import type { Fixture } from "@/features/leagues/schedule";
-import { Card } from "@/screens/dashboard/ui";
+import { Card } from "@/screens/shared/ui";
 
 export type StatusTone = "default" | "live" | "warning" | "ok";
 

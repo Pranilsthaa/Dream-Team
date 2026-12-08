@@ -1,3 +1,3 @@
-import { HomeScreen } from '@/screens/dashboard/home-screen';
+import { HomeScreen } from '@/screens/fantasy/home/home-screen';
 
 export default HomeScreen;
