@@ -324,3 +324,7 @@ Fantasy Home summarizes the entry, points, rank, and deadline. Pick team opens t
 The team screen’s match selector links published fixtures to fantasy rounds using the public schedule’s nullable `roundId`. Scored matches use the picks and effective player points recorded for that match. Other assigned fixtures use the saved or carried-forward squad for their round. All fixtures in an editable round share a lineup.
 
 The cricket ground groups starters by role and displays the substitutes below. Player actions save captaincy and substitutions with the squad version. When a captain or vice-captain is substituted, the incoming starter inherits that designation. Internal changes preserve the squad’s player IDs and spend zero tournament transfers. Replacing a squad member with an outside player spends one. The placeholder kits reuse the bundled jersey illustration.
+
+## Native sign-in persistence
+
+The folder refactor accidentally made the browser’s in-memory session adapter the default on Android and iOS. The restored `session-storage.native.ts` uses SecureStore with the original credential key and API base URL check. Native sessions can now restore after an Expo reload. The web adapter keeps credentials in memory.
