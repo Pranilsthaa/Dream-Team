@@ -9,7 +9,7 @@ export type IsoTimestamp = string;
 export type CricketRole = "BAT" | "BWL" | "AR" | "WK";
 export type RoleLimits = Record<string, { min: number; max: number }>;
 
-// ───────────── Organizer: setup, rounds, pricing, queue ─────────────
+// ───────────── Organizer: setup, pricing, queue ─────────────
 
 export type FantasyScoringRule = {
   statKey: string;
@@ -34,15 +34,6 @@ export type FantasyRuleSet = {
   scoringRules: FantasyScoringRule[];
 };
 
-export type FantasySetupRound = {
-  id: string;
-  number: number;
-  name: string;
-  deadline: IsoTimestamp;
-  isLocked: boolean;
-  fixtureCount: number;
-};
-
 export type FantasyPoolSummary = {
   totalRegistrations: number;
   activeRegistrations: number;
@@ -59,7 +50,6 @@ export type FantasySetup = {
   ruleSet: FantasyRuleSet | null;
   supportedMetrics: { key: string; name: string }[];
   supportedRoles: string[];
-  rounds: FantasySetupRound[];
   poolSummary: FantasyPoolSummary;
 };
 
@@ -81,14 +71,6 @@ export type FantasyRulesInput = {
   roleLimits?: RoleLimits;
   scoringRules: ScoringRuleInput[];
 };
-
-export type FantasyRoundInput = {
-  number: number;
-  name: string;
-  /** ISO timestamp with an explicit timezone. */
-  deadline: IsoTimestamp;
-};
-export type FantasyRoundEdit = Partial<Pick<FantasyRoundInput, "name" | "deadline">>;
 
 export type FantasyPlayerPricingItem = {
   registrationId: string;
@@ -114,7 +96,7 @@ export type ScoringRun = {
   id: string;
   matchId: string;
   matchNumber?: number;
-  roundId: string;
+  roundId: string | null;
   revisionId: string;
   ruleSetId: string;
   engineVersion: string;
@@ -135,13 +117,7 @@ export type ScoringDrainResult = {
 
 // ───────────── Participant: overview, pool, entry, squad ─────────────
 
-export type FantasyOverviewRound = {
-  id: string;
-  number: number;
-  name: string;
-  deadline: IsoTimestamp;
-  isLocked: boolean;
-};
+export type FantasyOverviewFixture = { id: string; matchNumber: number; date: IsoTimestamp };
 
 export type FantasyPoolTeam = { id: string; name: string; code: string };
 
@@ -154,8 +130,7 @@ export type FantasyOverview = {
   hasEntry: boolean;
   entryId: string | null;
   entryName: string | null;
-  editableRound: FantasyOverviewRound | null;
-  rounds: FantasyOverviewRound[];
+  editableFixture: FantasyOverviewFixture | null;
   poolTeams?: FantasyPoolTeam[];
   ruleSet: Omit<FantasyRuleSet, "publishedAt">;
 };
@@ -195,15 +170,13 @@ export type FantasyEntrySquad = {
   entryId: string;
   entryName: string;
   tournamentId: string;
-  roundId: string;
-  roundNumber: number;
-  roundName: string;
-  roundDeadline: IsoTimestamp;
+  matchId: string | null;
+  matchNumber: number | null;
+  lockedAt: IsoTimestamp | null;
   isLocked: boolean;
   squadId: string;
   /** Send back as `expectedVersion` when saving. */
   version: number;
-  isCarriedForward: boolean;
   transferLimit: number;
   transfersUsed: number;
   transfersRemaining: number;
@@ -224,8 +197,8 @@ export type SquadPickInput = {
 export type SaveSquadInput = {
   /** Required when creating the tournament entry. */
   entryName?: string;
-  roundId?: string;
-  expectedVersion?: number;
+  matchId: string;
+  expectedVersion: number;
   /** Required whenever the set of players changes (a transfer). Reuse on retries. */
   requestId?: string;
   picks: SquadPickInput[];
@@ -233,8 +206,8 @@ export type SaveSquadInput = {
 
 export type FantasyTransfer = {
   id: string;
-  roundId: string;
-  roundNumber: number;
+  matchId: string | null;
+  matchNumber: number | null;
   outgoingPlayerId: string;
   outgoingPlayerName: string;
   incomingPlayerId: string;
@@ -266,8 +239,7 @@ export type FantasyMatchPoints = {
   runId: string;
   matchId: string;
   matchNumber: number;
-  roundId: string;
-  roundNumber: number;
+  lockedAt: IsoTimestamp | null;
   points: DecimalString;
   recalculationPending: boolean;
   completedAt: IsoTimestamp | null;

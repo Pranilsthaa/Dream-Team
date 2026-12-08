@@ -49,21 +49,6 @@ export function formatMultiplier(value: string | null | undefined): string {
   return value == null ? "—" : `${formatPoints(value)}×`;
 }
 
-// ───────────── Round deadlines ─────────────
-
-/** Human countdown such as "2d 4h", "3h 12m", "8m" or "Locked". */
-export function formatCountdown(deadline: string, now = Date.now()): string {
-  const ms = Date.parse(deadline) - now;
-  if (Number.isNaN(ms)) return "—";
-  if (ms <= 0) return "Locked";
-  const minutes = Math.floor(ms / 60_000);
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes % 60}m`;
-  return `${Math.max(1, minutes)}m`;
-}
-
 // ───────────── Squad helpers ─────────────
 
 /** Stable fingerprint of the player set (ignores slots, lineup and captaincy). */

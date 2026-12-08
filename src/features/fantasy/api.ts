@@ -12,8 +12,6 @@ import type {
   FantasyPoolFilters,
   FantasyPoolPlayer,
   FantasyPublishResult,
-  FantasyRoundEdit,
-  FantasyRoundInput,
   FantasyRulesInput,
   FantasySetup,
   FantasyStandingsPage,
@@ -57,46 +55,6 @@ export const fantasyApi = {
         input,
       )
     ).data;
-  },
-  async createRound(
-    leagueId: string,
-    tournamentId: string,
-    input: FantasyRoundInput,
-  ) {
-    return (
-      await apiClient.post<{ id: string }>(
-        `${organizer(leagueId, tournamentId)}/rounds`,
-        input,
-      )
-    ).data;
-  },
-  async editRound(
-    leagueId: string,
-    tournamentId: string,
-    roundId: string,
-    input: FantasyRoundEdit,
-  ) {
-    await apiClient.patch(
-      `${organizer(leagueId, tournamentId)}/rounds/${roundId}`,
-      input,
-    );
-  },
-  async deleteRound(leagueId: string, tournamentId: string, roundId: string) {
-    await apiClient.delete(
-      `${organizer(leagueId, tournamentId)}/rounds/${roundId}`,
-    );
-  },
-  /** Pass `roundId: null` to unassign the fixture from its round. */
-  async assignFixtureRound(
-    leagueId: string,
-    tournamentId: string,
-    fixtureId: string,
-    roundId: string | null,
-  ) {
-    await apiClient.patch(
-      `${organizer(leagueId, tournamentId)}/fixtures/${fixtureId}/round`,
-      { roundId },
-    );
   },
   async updatePlayers(
     leagueId: string,
@@ -155,11 +113,11 @@ export const fantasyApi = {
       )
     ).data;
   },
-  async entry(tournamentId: string, roundId?: string, signal?: AbortSignal) {
+  async entry(tournamentId: string, matchId?: string, signal?: AbortSignal) {
     return (
       await apiClient.get<FantasyEntrySquad>(
         `${participant(tournamentId)}/entry`,
-        { params: clean({ roundId }), signal },
+        { params: clean({ matchId }), signal },
       )
     ).data;
   },

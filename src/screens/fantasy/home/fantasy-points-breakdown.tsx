@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
 import { formatMultiplier, formatPoints } from "@/features/fantasy/format";
 import type { FantasyEntryPoints, FantasyMatchPoints, FantasyPickPoints, FantasyScoringRule } from "@/features/fantasy/types";
@@ -14,9 +15,10 @@ type Props = {
   loading: boolean;
   error: Error | null;
   onRefresh: () => void;
+  onMatch: (matchId: string) => void;
 };
 
-export function FantasyPointsBreakdown({ points, rules, loading, error, onRefresh }: Props) {
+export function FantasyPointsBreakdown({ points, rules, loading, error, onRefresh, onMatch }: Props) {
   const [openMatchId, setOpenMatchId] = useState<string>();
   const labels = new Map(rules.map((rule) => [rule.statKey, rule.statName]));
   return (
@@ -34,18 +36,20 @@ export function FantasyPointsBreakdown({ points, rules, loading, error, onRefres
         return (
           <Card key={match.matchId} style={styles.list}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
-              accessibilityLabel={`Round ${match.roundNumber}, match ${match.matchNumber}, ${formatPoints(match.points, 4)} points`}
+              accessibilityLabel={`Match ${match.matchNumber}, ${formatPoints(match.points, 4)} points`}
               onPress={() => setOpenMatchId(expanded ? undefined : match.matchId)}
               style={styles.matchHeader}>
               <View style={styles.grow}>
-                <Text style={shared.body}>Round {match.roundNumber}</Text>
                 <Text style={shared.cardTitle}>Match {match.matchNumber}</Text>
                 {match.recalculationPending ? <Text style={styles.pending}>Recalculation pending</Text> : null}
               </View>
               <Text style={styles.total}>{formatPoints(match.points, 4)} pts</Text>
               {expanded ? <ChevronUp size={18} color={theme.colors.accent} /> : <ChevronDown size={18} color={theme.colors.accent} />}
             </Pressable>
-            {expanded ? <MatchPicks match={match} labels={labels} /> : null}
+            {expanded ? <>
+              <MatchPicks match={match} labels={labels} />
+              <ActionButton variant="secondary" onPress={() => onMatch(match.matchId)}>View match lineup</ActionButton>
+            </> : null}
           </Card>
         );
       })}
@@ -55,7 +59,7 @@ export function FantasyPointsBreakdown({ points, rules, loading, error, onRefres
 
 function MatchPicks({ match, labels }: { match: FantasyMatchPoints; labels: Map<string, string> }) {
   const captainPlayed = match.picks.some((pick) => pick.isStarting && pick.isCaptain && pick.participated);
-  if (!match.picks.length) return <Text style={shared.body}>No player breakdown for this match.</Text>;
+  if (!match.picks.length) return <Text style={shared.body}>You had no saved lineup for this match.</Text>;
   return match.picks.map((pick) => (
     <PickBreakdown key={pick.tournamentPlayerId} pick={pick} labels={labels}
       viceFallback={pick.isStarting && pick.isViceCaptain && pick.participated && !captainPlayed}

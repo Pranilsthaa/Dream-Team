@@ -1,6 +1,6 @@
 import { CricketGround, PlayerIdentity } from "@/screens/fantasy/cricket-ground";
-import { Check, ChevronDown, Shirt } from "lucide-react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { Shirt } from "lucide-react-native";
+import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -12,7 +12,7 @@ import { createRequestId, formatMoney, fromCents, toCents, isConflict, isNotFoun
 import { useFantasyEntry, useFantasyOverview, useSaveFantasySquad } from "@/features/fantasy/hooks";
 import { isFantasyId } from "@/features/fantasy/invite-link";
 import { continueInviteAfterSquad, usePendingFantasyInvite } from "@/features/fantasy/pending-invite";
-import type { FantasyOverview, FantasyOverviewRound, FantasyPoolPlayer, SaveSquadInput } from "@/features/fantasy/types";
+import type { FantasyOverview, FantasyPoolPlayer, SaveSquadInput } from "@/features/fantasy/types";
 import { useSpectatorTournament } from "@/features/leagues/spectator";
 import { ApiError } from "@/lib/api/api-error";
 import { useAuth } from "@/providers/auth-provider";
@@ -23,7 +23,7 @@ import { QueryState } from "@/screens/shared/query-state";
 import { TournamentPicker } from "@/screens/shared/tournament-picker";
 import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 
-type Panel = { kind: "rounds" | "history" } | { kind: "player" | "pool" | "lineup"; index: number };
+type Panel = { kind: "history" } | { kind: "player" | "pool" | "lineup"; index: number };
 type SaveFeedback = { message: string; resolution?: "reload" | "retry" };
 
 export function SquadScreen() {
@@ -51,23 +51,22 @@ export function SquadScreen() {
 }
 
 function TournamentSquad({ tournamentId, timezone }: { tournamentId: string; timezone?: string }) {
-  const overview = useFantasyOverview(tournamentId);
+  const focused = useIsFocused();
+  const overview = useFantasyOverview(tournamentId, focused);
   const data = overview.data;
-  const defaultRound = data?.editableRound ?? data?.rounds.at(-1);
-  if (!data || !defaultRound) {
+  if (!data || !data.isOpen) {
     const unavailable = isNotFound(overview.error);
     return (
       <View style={shared.scroll}>
         <QueryState loading={overview.isLoading} error={unavailable ? null : overview.error}
-          empty={unavailable ? "Fantasy entries aren’t open for this tournament." : "No fantasy rounds are available."}
+          empty={unavailable ? "Fantasy entries aren’t open for this tournament." : "Fantasy setup is unavailable."}
           retry={() => void overview.refetch()} />
         {unavailable ? <ActionButton variant="secondary" onPress={() => void overview.refetch()}>Refresh fantasy status</ActionButton> : null}
       </View>
     );
   }
 
-  return <TournamentRounds overview={data} overviewError={overview.error}
-    defaultRound={defaultRound} timezone={data.timezone ?? timezone ?? "UTC"} refreshOverview={overview.refetch} />;
+  return <TournamentSquadEditor overview={data} overviewError={overview.error} timezone={data.timezone ?? timezone ?? "UTC"} refreshOverview={overview.refetch} />;
 }
 
 type OverviewState = {
@@ -77,32 +76,14 @@ type OverviewState = {
   refreshOverview: () => Promise<{ data?: FantasyOverview; error: Error | null }>;
 };
 
-function TournamentRounds({
-  defaultRound, ...context
-}: OverviewState & { defaultRound: FantasyOverviewRound }) {
-  const [selectedRoundId, setSelectedRoundId] = useState(defaultRound.id);
-  const round = context.overview.rounds.find(({ id }) => id === selectedRoundId) ?? defaultRound;
-  return (
-    <RoundSquad key={round.id} {...context} round={round} chooseRound={setSelectedRoundId} />
-  );
-}
-
-function RoundSquad({
-  overview,
-  overviewError,
-  round,
-  timezone,
-  chooseRound,
-  refreshOverview,
-}: OverviewState & {
-  round: FantasyOverviewRound;
-  chooseRound: (id: string) => void;
-}) {
+function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverview }: OverviewState) {
   const { tournamentId, ruleSet } = overview;
   const { session } = useAuth();
   const invite = usePendingFantasyInvite((state) => state.pending);
   const joiningGroup = invite?.squadTournamentId === tournamentId && invite.accountId === session.user?.id;
-  const entry = useFantasyEntry(tournamentId, round.id);
+  const entry = useFantasyEntry(tournamentId);
+  const fixture = overview.editableFixture;
+  const [draftMatchId, setDraftMatchId] = useState(fixture?.id);
   const save = useSaveFantasySquad(tournamentId);
   const [baseline, setBaseline] = useState(entry.data);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -118,24 +99,32 @@ function RoundSquad({
   });
   const { isDirty, isSubmitting } = formState;
   const authoritative = entry.data ?? baseline;
-  const isOpenRound = overview.editableRound?.id === round.id && !round.isLocked && !isNotFound(overviewError);
-  const canCreate = !overview.hasEntry && !authoritative && isOpenRound;
-  const editable = !authoritative?.isLocked && isOpenRound && (Boolean(authoritative) || canCreate);
-  const busy = save.isPending || isSubmitting || reloading;
-  const canEditDraft = editable && !busy && !feedback?.resolution;
+  const hasEditableFixture = Boolean(fixture) && !isNotFound(overviewError);
+  const canCreate = !overview.hasEntry && !authoritative && hasEditableFixture;
+  const editable = hasEditableFixture && (canCreate || Boolean(
+    authoritative && !authoritative.isLocked && authoritative.matchId === fixture?.id,
+  ));
+  const busy = save.isPending || isSubmitting || reloading || Boolean(retryInput);
+  const requiresReview = isDirty && draftMatchId !== fixture?.id;
+  const canEditDraft = editable && !busy && !feedback?.resolution && !requiresReview;
   const missingEntry = !authoritative && isNotFound(entry.error);
-  const locked = round.isLocked || authoritative?.isLocked;
   const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
 
+  const { refetch: refreshEntry } = entry;
   useEffect(() => {
-    if (entry.data && entry.data !== baseline && entry.data.version >= (baseline?.version ?? 0)
-      && !isDirty && !busy && !feedback?.resolution) {
+    void refreshEntry();
+  }, [fixture?.id, refreshEntry]);
+
+  useEffect(() => {
+    if (isDirty || busy || feedback?.resolution) return;
+    setDraftMatchId(fixture?.id);
+    if (entry.data && entry.data !== baseline && entry.data.version >= (baseline?.version ?? 0)) {
       setBaseline(entry.data);
       reset(makeSquadDraft(ruleSet, entry.data));
     }
-  }, [baseline, busy, entry.data, feedback?.resolution, isDirty, reset, ruleSet]);
+  }, [baseline, busy, entry.data, feedback?.resolution, fixture?.id, isDirty, reset, ruleSet]);
 
-  const draft = editable || retryInput
+  const draft = editable || isDirty || retryInput
     ? { entryName, slots, captainId, viceCaptainId }
     : makeSquadDraft(ruleSet, authoritative);
   const review = reviewSquad(draft, ruleSet, baseline ?? authoritative);
@@ -200,16 +189,15 @@ function RoundSquad({
       const ambiguous = error instanceof ApiError && (error.kind === "network" || error.kind === "timeout" || error.status >= 500);
       setRetryInput(ambiguous ? input : undefined);
       setFeedback({ message, resolution: ambiguous ? "retry" : isConflict(error) ? "reload" : undefined });
-      if (isConflict(error)) void refreshOverview();
     } finally {
       submitting.current = false;
     }
   }
 
   const submit = handleSubmit(async (values) => {
-    if (!canEditDraft || review.errors.length || roleLimitExceeded || teamCapExceeded) return;
+    if (!fixture || !canEditDraft || review.errors.length || roleLimitExceeded || teamCapExceeded) return;
     await send({
-      roundId: round.id,
+      matchId: fixture.id,
       entryName: baseline || authoritative ? undefined : values.entryName.trim(),
       expectedVersion: baseline?.version ?? authoritative?.version ?? 0,
       requestId: createRequestId(),
@@ -217,7 +205,7 @@ function RoundSquad({
     });
   });
 
-  async function reloadSavedSquad() {
+  async function reloadSavedSquad(keepDraft = false) {
     setReloading(true);
     try {
       const [latestOverview, latestEntry] = await Promise.all([refreshOverview(), entry.refetch()]);
@@ -225,8 +213,13 @@ function RoundSquad({
       if (latestEntry.error && (latestOverview.data?.hasEntry || !isNotFound(latestEntry.error))) {
         throw latestEntry.error;
       }
+      const nextFixture = latestOverview.data?.editableFixture;
+      if (keepDraft && (!nextFixture || (latestEntry.data && latestEntry.data.matchId !== nextFixture.id))) {
+        throw new Error("The editable match changed. Refresh before reviewing this draft.");
+      }
       setBaseline(latestEntry.data);
-      reset(makeSquadDraft(ruleSet, latestEntry.data));
+      setDraftMatchId(nextFixture?.id);
+      reset(makeSquadDraft(ruleSet, latestEntry.data), keepDraft ? { keepValues: true, keepDirty: true } : undefined);
       setRetryInput(undefined);
       setFeedback(null);
       setSaved(false);
@@ -243,9 +236,7 @@ function RoundSquad({
   const slotIndex = panel && "index" in panel ? panel.index : undefined;
   const activeSlot = slotIndex !== undefined ? draft.slots[slotIndex] : undefined;
   const activePlayer = activeSlot?.player;
-  const status = locked ? "Locked" : editable ? "Open for edits" : "Read-only";
-  const panelTitle = panel?.kind === "rounds" ? "Choose round"
-    : panel?.kind === "pool" ? (activePlayer ? "Select replacement" : "Add player")
+  const panelTitle = panel?.kind === "pool" ? (activePlayer ? "Select replacement" : "Add player")
     : panel?.kind === "history" ? "Transfer history"
     : panel?.kind === "lineup" ? "Swap starting and bench slots"
     : "Player details";
@@ -256,21 +247,11 @@ function RoundSquad({
         refreshControl={<RefreshControl refreshing={entry.isRefetching} tintColor={theme.colors.accent}
           onRefresh={() => { void refreshOverview(); void entry.refetch(); }} />}>
         <Card style={styles.stack}>
-          <View style={styles.header}>
-            <View style={styles.grow}>
-              <Text accessibilityRole="header" style={shared.cardTitle}>{round.name}</Text>
-              {joiningGroup ? <Text style={shared.body}>{overview.tournamentName}</Text> : null}
-              <Text style={shared.body}>Round {round.number} · {status}</Text>
-            </View>
-            <ActionButton size="compact" variant="secondary" disabled={busy || Boolean(retryInput)}
-              icon={<ChevronDown size={16} color={theme.colors.accent} />} onPress={() => setPanel({ kind: "rounds" })}>
-              Rounds
-            </ActionButton>
-          </View>
-          <Text style={shared.body}>Deadline · {date.format(new Date(round.deadline))} · {timezone}</Text>
-          {authoritative?.isCarriedForward ? (
-            <Text style={shared.body}>Squad carried forward from a previous round.</Text>
-          ) : null}
+          <Text accessibilityRole="header" style={shared.cardTitle}>{fixture ? `Match ${fixture.matchNumber}` : "Tournament squad"}</Text>
+          {joiningGroup ? <Text style={shared.body}>{overview.tournamentName}</Text> : null}
+          <Text style={shared.body}>{fixture
+            ? `Scheduled ${date.format(new Date(fixture.date))} · ${timezone}`
+            : "Squad edits are closed. No upcoming fixture."}</Text>
           {overview.hasEntry || authoritative ? (
             <ActionButton variant="secondary" size="compact" onPress={() => setPanel({ kind: "history" })}>Transfer history</ActionButton>
           ) : null}
@@ -285,12 +266,12 @@ function RoundSquad({
         {overviewError || (entry.error && !missingEntry) ? (
           <QueryState error={overviewError ?? entry.error} retry={() => { void refreshOverview(); void entry.refetch(); }} />
         ) : null}
-        {!authoritative && !editable && !retryInput ? (
+        {!authoritative && !editable && !retryInput && !isDirty ? (
           <QueryState
             loading={entry.isLoading}
             empty={overview.hasEntry
-              ? missingEntry ? "No squad for this round. Your entry may have started in a later round." : "Squad unavailable."
-              : overview.editableRound ? "Initial squads can be created in the next editable round." : "There is no open round for a new entry."}
+              ? missingEntry ? "No saved squad is available." : "Squad unavailable."
+              : fixture ? "Loading the current squad for this match." : "There is no upcoming match for a new entry."}
           />
         ) : (
           <>
@@ -303,7 +284,7 @@ function RoundSquad({
             )}
 
             <SquadLimits review={review} rules={ruleSet} editable={editable} />
-            {editable || retryInput || authoritative ? (
+            {editable || isDirty || retryInput || authoritative ? (
               <>
                 {draft.slots.every(slot => slot.player) ? (
                   <CricketGround players={draft.slots.flatMap(({ player, isStarting }, index) => player ? [{
@@ -354,8 +335,8 @@ function RoundSquad({
                 {teamCapExceeded ? <Text style={shared.body}>Your squad exceeds a team limit.</Text> : null}
               </View>
             ) : null}
-            {editable && !feedback?.resolution ? (
-              <ActionButton loading={busy} disabled={!isDirty || review.errors.length > 0 || roleLimitExceeded || teamCapExceeded}
+            {editable && !feedback?.resolution && !requiresReview ? (
+              <ActionButton loading={busy} disabled={!canEditDraft || !isDirty || review.errors.length > 0 || roleLimitExceeded || teamCapExceeded}
                 onPress={() => void submit()}>
                 {authoritative ? `Save squad · ${transferLabel}` : "Create fantasy entry"}
               </ActionButton>
@@ -367,35 +348,24 @@ function RoundSquad({
         {retryInput ? (
           <>
             <Text style={shared.body}>The save may have reached the server. Retry the same save or reload your saved squad.</Text>
-            <ActionButton loading={busy} onPress={() => void send(retryInput)}>Retry same save</ActionButton>
+            <ActionButton loading={save.isPending} onPress={() => void send(retryInput)}>Retry same save</ActionButton>
           </>
         ) : null}
-        {feedback?.resolution === "reload" ? (
-          <Text style={shared.body}>Reloading replaces your draft with the latest saved squad.</Text>
+        {feedback?.resolution === "reload" || requiresReview ? (
+          <>
+            <Text style={shared.body}>Your draft is still here. Review it against the latest saved squad and editable match before saving again.</Text>
+            {fixture ? <ActionButton variant="secondary" loading={reloading} disabled={save.isPending || Boolean(retryInput)}
+              onPress={() => void reloadSavedSquad(true)}>{`Review draft for Match ${fixture.matchNumber}`}</ActionButton> : null}
+          </>
         ) : null}
-        {feedback?.resolution ? (
+        {feedback?.resolution || requiresReview ? (
           <ActionButton variant="secondary" loading={reloading} disabled={save.isPending}
-            onPress={() => void reloadSavedSquad()}>Reload saved squad</ActionButton>
+            onPress={() => void reloadSavedSquad()}>Discard draft and load saved squad</ActionButton>
         ) : null}
         {saved ? <Text accessibilityLiveRegion="polite" style={shared.body}>Squad saved.</Text> : null}
       </ScrollView>
 
       <BottomSheet open={panel !== null} onClose={() => setPanel(null)} title={panelTitle}>
-        {panel?.kind === "rounds" ? (
-          <View style={styles.stack}>
-            {isDirty ? <Text style={shared.body}>Changing rounds discards unsaved squad edits.</Text> : null}
-            {overview.rounds.map((item) => (
-              <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: item.id === round.id }}
-                style={styles.slot} onPress={() => { setPanel(null); chooseRound(item.id); }}>
-                <View style={styles.grow}>
-                  <Text style={styles.playerName}>{item.number}. {item.name}</Text>
-                  <Text style={shared.body}>{item.isLocked ? "Locked" : item.id === overview.editableRound?.id ? "Editable" : "Upcoming"}</Text>
-                </View>
-                {item.id === round.id ? <Check size={20} color={theme.colors.accent} /> : null}
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
         {panel?.kind === "history" ? <FantasyTransferHistory tournamentId={tournamentId} timezone={timezone} /> : null}
         {panel?.kind === "pool" && canEditDraft ? (
           <>

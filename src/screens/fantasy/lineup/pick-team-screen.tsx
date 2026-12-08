@@ -10,6 +10,7 @@ import { MatchLineup } from "./match-lineup";
 export function PickTeamScreen() {
   const params = useLocalSearchParams<{ tournamentId?: string; matchId?: string }>();
   const tournamentId = isFantasyId(params.tournamentId) ? params.tournamentId : undefined;
+  const matchId = isFantasyId(params.matchId) ? params.matchId : undefined;
   const focused = useIsFocused();
   const overview = useFantasyOverview(tournamentId, focused);
   const points = useFantasyPoints(tournamentId, focused && Boolean(overview.data?.hasEntry));
@@ -19,12 +20,12 @@ export function PickTeamScreen() {
         <>
           {points.error ? <QueryState error={points.error} retry={() => void points.refetch()} /> : null}
           <MatchLineup
-            key={tournamentId}
+            key={`${tournamentId}:${matchId ?? ""}`}
             overview={overview.data}
             timezone={overview.data.timezone ?? "UTC"}
             focused={focused}
             matches={points.data?.matches ?? []}
-            initialMatch={isFantasyId(params.matchId) ? params.matchId : undefined}
+            initialMatch={matchId}
           />
         </>
       ) : (

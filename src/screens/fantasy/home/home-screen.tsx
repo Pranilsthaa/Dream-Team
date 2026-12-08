@@ -129,7 +129,10 @@ function TournamentFantasy({ tournamentId, timezone }: { tournamentId: string; t
         title={sheet === "points" ? "Points breakdown" : "How points work"}>
         {sheet === "points" && overview?.hasEntry ? (
           <FantasyPointsBreakdown points={points.data} rules={overview.ruleSet.scoringRules}
-            loading={points.isLoading} error={points.error} onRefresh={() => void points.refetch()} />
+            loading={points.isLoading} error={points.error} onRefresh={() => void points.refetch()} onMatch={(matchId) => {
+              setSheet(null);
+              router.push({ pathname: "/pick-team", params: { tournamentId, matchId } });
+            }} />
         ) : null}
         {sheet === "rules" && overview ? <PublishedRules rules={overview.ruleSet} /> : null}
       </BottomSheet>
@@ -148,10 +151,10 @@ function TournamentSummary({
   latest?: { matchId: string; matchNumber: number; points: string };
   onPoints: () => void;
 }) {
-  const round = overview.editableRound;
-  const date = round ? new Intl.DateTimeFormat(undefined, {
+  const fixture = overview.editableFixture;
+  const date = fixture ? new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium", timeStyle: "short", timeZone: timezone,
-  }).format(new Date(round.deadline)) : null;
+  }).format(new Date(fixture.date)) : null;
   return (
     <View style={styles.hero}>
       <View style={styles.identity}>
@@ -175,16 +178,16 @@ function TournamentSummary({
       </View>
       {pending ? <Text accessibilityLiveRegion="polite" style={styles.pending}>{pending}</Text> : null}
       <Text style={styles.heroCopy}>
-        {round ? `${round.name} · Locks ${date} · ${timezone}` : "No upcoming squad deadline."}
+        {fixture ? `Next editable match · Match ${fixture.matchNumber} · Scheduled ${date} · ${timezone}` : "Squad edits are closed. No upcoming fixture."}
       </Text>
       {overview.hasEntry ? <>
         <ActionButton icon={<Shirt size={19} color={theme.colors.ink} />}
           onPress={() => router.push({ pathname: "/pick-team", params: { tournamentId: overview.tournamentId } })}>
-          {round ? "Pick team" : "View team"}
+          {fixture ? "Pick team" : "View team"}
         </ActionButton>
         <ActionButton variant="secondary" icon={<ArrowLeftRight size={19} color={theme.colors.accent} />}
           onPress={() => router.push({ pathname: "/transfers", params: { tournamentId: overview.tournamentId } })}>Transfers</ActionButton>
-      </> : round ? <ActionButton onPress={() => router.push({ pathname: "/squad", params: { tournamentId: overview.tournamentId } })}>Build squad</ActionButton> : null}
+      </> : fixture ? <ActionButton onPress={() => router.push({ pathname: "/squad", params: { tournamentId: overview.tournamentId } })}>Build squad</ActionButton> : null}
     </View>
   );
 }

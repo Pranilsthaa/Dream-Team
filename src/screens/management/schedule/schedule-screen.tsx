@@ -4,9 +4,8 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
-import { useFantasySetup } from "@/features/fantasy/hooks";
 import { tournamentPath } from "@/features/leagues/match-setup";
-import { useStaffSchedule, type Fixture } from "@/features/leagues/schedule";
+import { useStaffSchedule } from "@/features/leagues/schedule";
 import { QueryState } from "@/screens/shared/query-state";
 import {
   Card,
@@ -26,7 +25,6 @@ import {
 } from "@/screens/management/match-centre-ui";
 
 import { FixtureAction } from "./fixture-action";
-import { FantasyRoundPicker, isRoundEligible } from "./fantasy-round-picker";
 
 const filters = [
   { id: "all", name: "All" },
@@ -43,19 +41,14 @@ export function ScheduleScreen() {
 }
 
 function TournamentSchedule({ filter, setFilter }: { filter: string; setFilter: (filter: string) => void }) {
-  const { league, tournament, canManage, wide, openEditor, showToast } = useMatchCentre();
+  const { league, tournament, canManage, wide, openEditor } = useMatchCentre();
   const scheduleQuery = useStaffSchedule(league.id, tournament?.id ?? "");
-  const fantasy = useFantasySetup(league.id, tournament?.id);
-  const [assigningFixtureId, setAssigningFixtureId] = useState<string | null>(null);
 
   const refresh = () => {
     void scheduleQuery.refetch();
-    if (tournament) void fantasy.refetch();
   };
   const schedule = scheduleQuery.data?.pages[0];
   const fixtures = scheduleQuery.data?.pages.flatMap((page) => page.data) ?? [];
-  const rounds = fantasy.data?.rounds ?? [];
-  const roundsById = new Map(rounds.map((round) => [round.id, round]));
   const published = Boolean(schedule?.publishedAt);
   const visible = fixtures.filter(
     ({ status }) =>
@@ -66,7 +59,7 @@ function TournamentSchedule({ filter, setFilter }: { filter: string; setFilter: 
 
   return (
     <MatchCentreTabScroll
-      refreshing={scheduleQuery.isRefetching || fantasy.isRefetching}
+      refreshing={scheduleQuery.isRefetching}
       onRefresh={refresh}
     >
       {(activeTournament) => {
@@ -78,14 +71,6 @@ function TournamentSchedule({ filter, setFilter }: { filter: string; setFilter: 
           canManage &&
           activeTournament.status !== "completed" &&
           activeTournament.status !== "archived";
-        const canAssignRound = (fixture: Fixture) =>
-          canEditSchedule &&
-          fixture.status === "upcoming" &&
-          fixture.roundId !== undefined &&
-          (fixture.roundId === null ? rounds.some((round) => isRoundEligible(round, fixture))
-            : roundsById.get(fixture.roundId)?.isLocked === false);
-        const assigningFixture = fixtures.find((fixture) => fixture.id === assigningFixtureId && canAssignRound(fixture));
-
         return (
           <>
             <PageHeader
@@ -157,7 +142,6 @@ function TournamentSchedule({ filter, setFilter }: { filter: string; setFilter: 
             ) : null}
             <View style={styles.list}>
               {visible.map((fixture) => {
-                const round = fixture.roundId ? roundsById.get(fixture.roundId) : undefined;
                 return (
                   <Card key={fixture.id} style={styles.fixture}>
                     <View style={styles.fixtureHeader}>
@@ -177,14 +161,6 @@ function TournamentSchedule({ filter, setFilter }: { filter: string; setFilter: 
                       </Text>
                     </View>
                     <Text style={shared.body}>{fixture.venue}</Text>
-                    {round ? (
-                      <Text style={shared.body}>Fantasy · {round.number}. {round.name}{round.isLocked ? " · Locked" : ""}</Text>
-                    ) : null}
-                    {canAssignRound(fixture) ? (
-                      <ActionButton variant="secondary" onPress={() => setAssigningFixtureId(fixture.id)}>
-                        {fixture.roundId ? "Change fantasy round" : "Assign fantasy round"}
-                      </ActionButton>
-                    ) : null}
                     {published ? <FixtureAction tournament={activeTournament} fixture={fixture} canEditSchedule={canEditSchedule} /> : null}
                     {canEditSchedule && fixture.status === "upcoming" && fixture.hasScorecard !== true ? (
                       <ActionButton
@@ -240,16 +216,6 @@ function TournamentSchedule({ filter, setFilter }: { filter: string; setFilter: 
                 More fixtures
               </ActionButton>
             ) : null}
-            <FantasyRoundPicker
-              tournament={activeTournament}
-              fixture={assigningFixture}
-              rounds={rounds}
-              onClose={() => setAssigningFixtureId(null)}
-              onSaved={() => {
-                setAssigningFixtureId(null);
-                showToast("Fantasy round assignment saved");
-              }}
-            />
           </>
         );
       }}

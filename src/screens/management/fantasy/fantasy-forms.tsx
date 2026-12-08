@@ -10,15 +10,12 @@ import {
 import { StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/action-button";
-import { DateTimeField } from "@/components/date-time-field";
 import { theme } from "@/constants/theme";
 import { formatMoney, toCents } from "@/features/fantasy/format";
 import type {
   FantasyPlayerPricingItem,
-  FantasyRoundInput,
   FantasyRulesInput,
   FantasySetup,
-  FantasySetupRound,
 } from "@/features/fantasy/types";
 import { cricketRoles, type Registration } from "@/features/leagues/match-setup";
 import { AuthField } from "@/screens/auth/auth-field";
@@ -252,51 +249,6 @@ function MetricFields({
         </View>
       ) : null}
     </Card>
-  );
-}
-
-type RoundValues = Omit<FantasyRoundInput, "number"> & { number: string };
-
-export function FantasyRoundForm({
-  round, suggestedNumber, timezone, onSave, onSaved,
-}: {
-  round?: FantasySetupRound;
-  suggestedNumber: number;
-  timezone: string;
-  onSave: (input: FantasyRoundInput) => Promise<unknown>;
-  onSaved: () => void;
-}) {
-  const form = useForm<RoundValues>({
-    defaultValues: {
-      number: String(round?.number ?? suggestedNumber),
-      name: round?.name ?? "",
-      deadline: round?.deadline ?? "",
-    },
-  });
-  const submit = useFantasyFormSubmit(form, async (values) => {
-    await onSave({ number: Number(values.number), name: values.name.trim(), deadline: values.deadline });
-  }, onSaved);
-  const busy = form.formState.isSubmitting;
-  return (
-    <View style={styles.stack}>
-      {round ? null : (
-        <AuthField control={form.control} name="number" label="Round number" keyboardType="number-pad"
-          editable={!busy} rules={{ validate: (value) => integerBetween(1, 500)(value.trim()) }} />
-      )}
-      <AuthField control={form.control} name="name" label="Round name" maxLength={100}
-        editable={!busy} rules={{ validate: requiredName }} />
-      <Controller
-        control={form.control}
-        name="deadline"
-        rules={{ required: "Choose a deadline." }}
-        render={({ field, fieldState }) => (
-          <DateTimeField label="Lock deadline" value={field.value} onChange={field.onChange}
-            displayTimezone={timezone} disabled={busy} error={fieldState.error?.message} />
-        )}
-      />
-      <FantasyFormError message={form.formState.errors.root?.message} />
-      <ActionButton loading={busy} onPress={submit}>{round ? "Save round" : "Create round"}</ActionButton>
-    </View>
   );
 }
 

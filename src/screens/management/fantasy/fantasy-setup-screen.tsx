@@ -7,10 +7,7 @@ import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { formatMoney, formatMultiplier } from "@/features/fantasy/format";
 import {
-  useCreateFantasyRound,
-  useDeleteFantasyRound,
   useDrainFantasyScoringRuns,
-  useEditFantasyRound,
   useFantasyScoringRuns,
   useFantasySetup,
   usePublishFantasy,
@@ -24,7 +21,6 @@ import { QueryState } from "@/screens/shared/query-state";
 import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import {
   FantasyFormError,
-  FantasyRoundForm,
   FantasyRulesForm,
   fantasyRoleLabel,
 } from "./fantasy-forms";
@@ -33,8 +29,6 @@ import { PageHeader, StatusPill, formatFixtureDateTime, type StatusTone } from "
 
 type Editor =
   | { kind: "rules" }
-  | { kind: "round"; roundId?: string }
-  | { kind: "delete-round"; roundId: string }
   | { kind: "publish" };
 
 const runTone: Record<ScoringRunStatus, StatusTone> = {
@@ -95,26 +89,14 @@ function SetupContent({
   const [editor, setEditor] = useState<Editor | null>(null);
 
   const saveRules = useSaveFantasyRules(leagueId, tournamentId);
-  const createRound = useCreateFantasyRound(leagueId, tournamentId);
-  const editRound = useEditFantasyRound(leagueId, tournamentId);
-  const deleteRound = useDeleteFantasyRound(leagueId, tournamentId);
   const publish = usePublishFantasy(leagueId, tournamentId);
-
-  const selectedRound = editor && "roundId" in editor
-    ? setup.rounds.find(({ id }) => id === editor.roundId)
-    : undefined;
 
   function finish(message: string) {
     setEditor(null);
     showToast(message);
   }
 
-  const title = editor?.kind === "rules" ? "Scoring and squad rules"
-    : editor?.kind === "delete-round" ? "Delete round"
-    : editor?.kind === "publish" ? "Open fantasy entries"
-    : editor?.kind === "round" && editor.roundId ? "Edit round"
-    : "New round";
-
+  const title = editor?.kind === "rules" ? "Scoring and squad rules" : "Open fantasy entries";
   return (
     <View style={styles.stack}>
       <Card style={styles.section}>
@@ -145,42 +127,6 @@ function SetupContent({
       </Card>
 
       <Card style={styles.section}>
-        <Text accessibilityRole="header" style={shared.cardTitle}>Rounds</Text>
-        {setup.rounds.length ? (
-          <Text style={shared.body}>Assign fixtures to rounds from Schedule.</Text>
-        ) : <Text style={shared.body}>No rounds yet.</Text>}
-        {setup.rounds.map((round) => (
-          <View key={round.id} style={styles.item}>
-            <View style={styles.row}>
-              <Text style={[shared.body, styles.grow]}>{round.number}. {round.name}</Text>
-              <StatusPill label={round.isLocked ? "Locked" : "Unlocked"} tone={round.isLocked ? "warning" : "ok"} />
-            </View>
-            <Text style={shared.body}>
-              {formatFixtureDateTime(round.deadline, timezone)} · {round.fixtureCount} {round.fixtureCount === 1 ? "fixture" : "fixtures"}
-            </Text>
-            {canEdit && !round.isLocked ? (
-              <View style={styles.actions}>
-                <ActionButton size="compact" variant="secondary" onPress={() => setEditor({ kind: "round", roundId: round.id })}>
-                  Edit round
-                </ActionButton>
-                {round.fixtureCount === 0 ? (
-                  <ActionButton size="compact" variant="secondary" onPress={() => {
-                    deleteRound.reset();
-                    setEditor({ kind: "delete-round", roundId: round.id });
-                  }}>
-                    Delete round
-                  </ActionButton>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-        ))}
-        {canEdit ? (
-          <ActionButton variant="secondary" onPress={() => setEditor({ kind: "round" })}>New round</ActionButton>
-        ) : null}
-      </Card>
-
-      <Card style={styles.section}>
         <Text accessibilityRole="header" style={shared.cardTitle}>Player pool</Text>
         <Text style={shared.body}>
           {setup.poolSummary.activeRegistrations} eligible of {setup.poolSummary.totalRegistrations} registered · {setup.poolSummary.pricedActiveRegistrations} eligible with prices
@@ -195,28 +141,6 @@ function SetupContent({
       <BottomSheet open={editor !== null && canEdit} onClose={() => setEditor(null)} title={title}>
         {editor?.kind === "rules" && !setup.isFrozen ? (
           <FantasyRulesForm setup={setup} onSave={saveRules.mutateAsync} onSaved={() => finish("Fantasy rules saved")} />
-        ) : null}
-        {editor?.kind === "round" && (!editor.roundId || (selectedRound && !selectedRound.isLocked)) ? (
-          <FantasyRoundForm round={selectedRound} timezone={timezone}
-            suggestedNumber={1 + Math.max(0, ...setup.rounds.map(({ number }) => number))}
-            onSave={({ number, name, deadline }) => selectedRound
-              ? editRound.mutateAsync({
-                roundId: selectedRound.id,
-                input: deadline === selectedRound.deadline ? { name } : { name, deadline },
-              })
-              : createRound.mutateAsync({ number, name, deadline })}
-            onSaved={() => finish(selectedRound ? "Round saved" : "Round created")}
-          />
-        ) : null}
-        {editor?.kind === "delete-round" && selectedRound && !selectedRound.isLocked && !selectedRound.fixtureCount ? (
-          <View style={styles.section}>
-            <Text style={shared.body}>Delete {selectedRound.name} from this tournament?</Text>
-            <FantasyFormError message={deleteRound.error?.message} />
-            <ActionButton variant="danger" loading={deleteRound.isPending}
-              onPress={() => deleteRound.mutate(selectedRound.id, { onSuccess: () => finish("Round deleted") })}>
-              Delete round
-            </ActionButton>
-          </View>
         ) : null}
         {editor?.kind === "publish" ? (
           <View style={styles.section}>
@@ -307,6 +231,5 @@ const styles = StyleSheet.create({
   section: { gap: 12 },
   item: { gap: 6 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   grow: { flex: 1 },
 });

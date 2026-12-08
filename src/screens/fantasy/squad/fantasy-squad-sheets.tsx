@@ -113,7 +113,7 @@ export function FantasyTransferHistory({ tournamentId, timezone }: { tournamentI
       ) : null}
       {Array.from(transfers.values(), (transfer) => (
         <Card key={transfer.id} style={styles.stack}>
-          <Text style={shared.body}>Round {transfer.roundNumber} · {date.format(new Date(transfer.createdAt))}</Text>
+          <Text style={shared.body}>{transfer.matchNumber == null ? "" : `Match ${transfer.matchNumber} · `}{date.format(new Date(transfer.createdAt))}</Text>
           <Text style={shared.cardTitle}>{transfer.incomingPlayerName} in</Text>
           <Text style={shared.body}>{transfer.outgoingPlayerName} out</Text>
           {transfer.purchasePrice !== null || transfer.salePrice !== null ? (

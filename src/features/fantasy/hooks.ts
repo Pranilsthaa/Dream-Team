@@ -19,8 +19,6 @@ import type {
   FantasyPlayerPricingItem,
   FantasyPoolFilters,
   FantasyPublishResult,
-  FantasyRoundEdit,
-  FantasyRoundInput,
   FantasyRulesInput,
   Page,
   SaveSquadInput,
@@ -114,6 +112,7 @@ export function useFantasyOverview(tournamentId?: string, enabled = true) {
     queryFn: enabled && userId && tournamentId
       ? ({ signal }) => fantasyApi.overview(tournamentId, signal)
       : skipToken,
+    refetchInterval: enabled ? pendingInterval : false,
   });
 }
 
@@ -129,13 +128,14 @@ export function useFantasyPool(tournamentId?: string, filters: FantasyPoolFilter
   });
 }
 
-export function useFantasyEntry(tournamentId?: string, roundId?: string, enabled = true) {
+export function useFantasyEntry(tournamentId?: string, matchId?: string, enabled = true) {
   const userId = useFantasyAccount();
   return useQuery({
-    queryKey: fantasyKeys.entry(userId, tournamentId, roundId),
+    queryKey: fantasyKeys.entry(userId, tournamentId, matchId),
     queryFn: enabled && userId && tournamentId
-      ? ({ signal }) => fantasyApi.entry(tournamentId, roundId, signal)
+      ? ({ signal }) => fantasyApi.entry(tournamentId, matchId, signal)
       : skipToken,
+    refetchInterval: ({ state }) => enabled && matchId && state.data && !state.data.isLocked ? pendingInterval : false,
   });
 }
 
@@ -226,7 +226,7 @@ function useFantasyMutation<Input, Result>(
   scope: QueryKey,
   save: (input: Input) => Promise<Result>,
   affectedKeys: (userId: string, result: Result) => QueryKey[],
-  conflictKey?: (userId: string) => QueryKey,
+  conflictKeys?: (userId: string) => QueryKey[],
 ) {
   const client = useQueryClient();
   const { session, controller } = useAuth();
@@ -250,8 +250,8 @@ function useFantasyMutation<Input, Result>(
       ));
     },
     onError: async (error) => {
-      if (conflictKey && isConflict(error) && isCurrentAccount(userId)) {
-        await client.invalidateQueries({ queryKey: conflictKey(userId) });
+      if (conflictKeys && isConflict(error) && isCurrentAccount(userId)) {
+        await Promise.all(conflictKeys(userId).map((queryKey) => client.invalidateQueries({ queryKey })));
       }
     },
   });
@@ -277,40 +277,6 @@ function useSetupMutation<Input, Result>(
 export function useSaveFantasyRules(leagueId: string, tournamentId: string) {
   return useSetupMutation("rules", leagueId, tournamentId, (input: FantasyRulesInput) =>
     fantasyApi.saveRules(leagueId, tournamentId, input),
-  );
-}
-
-export function useCreateFantasyRound(leagueId: string, tournamentId: string) {
-  return useSetupMutation(
-    "create-round", leagueId, tournamentId,
-    (input: FantasyRoundInput) => fantasyApi.createRound(leagueId, tournamentId, input),
-    (userId) => [fantasyKeys.overview(userId, tournamentId), fantasyKeys.entryAll(userId, tournamentId)],
-  );
-}
-
-export function useEditFantasyRound(leagueId: string, tournamentId: string) {
-  return useSetupMutation(
-    "edit-round", leagueId, tournamentId,
-    ({ roundId, input }: { roundId: string; input: FantasyRoundEdit }) =>
-      fantasyApi.editRound(leagueId, tournamentId, roundId, input),
-    (userId) => [fantasyKeys.overview(userId, tournamentId), fantasyKeys.entryAll(userId, tournamentId)],
-  );
-}
-
-export function useDeleteFantasyRound(leagueId: string, tournamentId: string) {
-  return useSetupMutation(
-    "delete-round", leagueId, tournamentId,
-    (roundId: string) => fantasyApi.deleteRound(leagueId, tournamentId, roundId),
-    (userId) => [fantasyKeys.overview(userId, tournamentId), fantasyKeys.entryAll(userId, tournamentId)],
-  );
-}
-
-export function useAssignFantasyFixtureRound(leagueId: string, tournamentId: string) {
-  return useSetupMutation(
-    "assign-fixture", leagueId, tournamentId,
-    ({ fixtureId, roundId }: { fixtureId: string; roundId: string | null }) =>
-      fantasyApi.assignFixtureRound(leagueId, tournamentId, fixtureId, roundId),
-    (userId) => [["staff-schedule", userId, leagueId, tournamentId]],
   );
 }
 
@@ -354,7 +320,7 @@ export function useSaveFantasySquad(tournamentId: string) {
       fantasyKeys.groups(userId, tournamentId),
       fantasyKeys.groupStandingsAll(userId, tournamentId),
     ],
-    (userId) => fantasyKeys.entryAll(userId, tournamentId),
+    (userId) => [fantasyKeys.entryAll(userId, tournamentId), fantasyKeys.overview(userId, tournamentId)],
   );
 }
 

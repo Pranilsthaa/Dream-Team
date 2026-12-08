@@ -1,12 +1,12 @@
 import { router } from "expo-router";
 import { ChevronDown } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
-import { formatPoints, isNotFound } from "@/features/fantasy/format";
+import { formatPoints, isConflict, isNotFound } from "@/features/fantasy/format";
 import { useFantasyEntry, useSaveFantasySquad } from "@/features/fantasy/hooks";
 import { changeLineup } from "@/features/fantasy/lineup";
 import type { FantasyMatchPoints, FantasyOverview, SquadPick } from "@/features/fantasy/types";
@@ -36,23 +36,28 @@ export function MatchLineup({
   const fixtures = schedule.data?.pages.flatMap((page) => page.data) ?? [];
   const [choice, setChoice] = useState(initialMatch);
   const [picker, setPicker] = useState(false);
-  const editable = overview.editableRound;
-  const live = fixtures.find((f) => f.status === "live" && f.roundId);
-  const next = fixtures.find((f) => editable && f.roundId === editable.id && f.status === "upcoming");
-  const defaultId = editable
-    ? (next?.id ?? "round")
-    : (live?.id ?? matches.at(-1)?.matchId ?? fixtures.findLast((f) => f.roundId)?.id);
-  const id = choice ?? defaultId;
-  const fixture = fixtures.find((f) => f.id === id);
-  const snapshot = matches.find((m) => m.matchId === id);
-  const roundId = snapshot?.roundId ?? fixture?.roundId ?? (id === "round" ? editable?.id : undefined);
-  const round = overview.rounds.find((r) => r.id === roundId);
+  const editable = overview.editableFixture;
+  const live = fixtures.find((fixture) => fixture.status === "live");
+  const id = choice ?? editable?.id ?? live?.id ?? matches.at(-1)?.matchId;
+  const fixture = fixtures.find((item) => item.id === id);
+  const snapshot = matches.find((match) => match.matchId === id);
+  const entry = useFantasyEntry(overview.tournamentId, id, focused && overview.hasEntry);
+  const matchNumber =
+    fixture?.matchNumber ??
+    snapshot?.matchNumber ??
+    entry.data?.matchNumber ??
+    (editable?.id === id ? editable?.matchNumber : undefined);
+  const scheduledAt = fixture?.date ?? (editable?.id === id ? editable?.date : undefined);
   const label = fixture
     ? fixtureTitle(fixture)
-    : snapshot
-      ? "Match " + snapshot.matchNumber
-      : (round?.name ?? "Select match");
-  const canEdit = !snapshot && round?.id === editable?.id && (!fixture || fixture.status === "upcoming");
+    : matchNumber != null
+      ? `Match ${matchNumber}`
+      : id
+        ? "Match lineup"
+        : "Tournament squad";
+  const canEdit = Boolean(
+    id && id === editable?.id && !snapshot && (!fixture || fixture.status === "upcoming"),
+  );
   function choose(value: string) {
     setChoice(value);
     setPicker(false);
@@ -66,57 +71,44 @@ export function MatchLineup({
         style={styles.switcher}
       >
         <View style={styles.grow}>
-          <Text style={styles.kicker}>
-            {fixture || snapshot
-              ? "MATCH " + (fixture?.matchNumber ?? snapshot?.matchNumber)
-              : "ROUND LINEUP"}
-          </Text>
+          {fixture ? <Text style={styles.kicker}>MATCH {matchNumber}</Text> : null}
           <Text style={styles.matchTitle}>{label}</Text>
-          {fixture ? (
+          {scheduledAt ? (
             <Text style={styles.meta}>
-              {new Date(fixture.date).toLocaleString(undefined, {
+              {new Date(scheduledAt).toLocaleString(undefined, {
                 month: "short",
                 day: "numeric",
                 hour: "numeric",
                 minute: "2-digit",
                 timeZone: timezone,
-              })}{" "}
-              · {fixture.status}
+              })}
+              {fixture ? ` · ${fixture.status}` : ""}
             </Text>
           ) : null}
         </View>
         <ChevronDown color={theme.colors.accent} />
       </Pressable>
-      {round ? (
-        <View style={styles.stack}>
-          <Text style={shared.body}>
-            {snapshot
-              ? round.name + " · " + formatPoints(snapshot.points) + " match points"
-              : canEdit
-                ? round.name + " · Changes apply to every match in this round"
-                : round.name + " · Match lineup"}
-          </Text>
-          <RoundGround
-            key={(id ?? "") + round.id}
-            overview={overview}
-            roundId={round.id}
-            snapshot={snapshot}
-            focused={focused}
-            canEdit={canEdit}
-          />
-        </View>
-      ) : (
-        <QueryState
-          loading={schedule.isLoading}
-          error={schedule.error}
-          retry={() => void schedule.refetch()}
-          empty={fixture ? "This match has no fantasy round." : "No fantasy lineup is available yet."}
-        />
-      )}
+      {snapshot ? (
+        <Text style={shared.body}>
+          {formatPoints(snapshot.points)} match points
+          {snapshot.recalculationPending ? " · Recalculation pending" : ""}
+        </Text>
+      ) : null}
+      <FixtureGround
+        key={id ?? "current"}
+        overview={overview}
+        matchId={id}
+        snapshot={snapshot}
+        entry={entry}
+        canEdit={canEdit}
+        onSelectPlayer={() => {
+          if (id) setChoice(id);
+        }}
+      />
       <BottomSheet open={picker} onClose={() => setPicker(false)} title="Switch match">
-        {editable ? (
-          <ActionButton variant="secondary" onPress={() => choose("round")}>
-            {editable.name + " · Manage lineup"}
+        {editable && !fixtures.some((fixture) => fixture.id === editable.id) ? (
+          <ActionButton variant="secondary" onPress={() => choose(editable.id)}>
+            {`Match ${editable.matchNumber} · Manage lineup`}
           </ActionButton>
         ) : null}
         {fixtures.map((f) => (
@@ -162,41 +154,28 @@ export function MatchLineup({
   );
 }
 
-function RoundGround({
+function FixtureGround({
   overview,
-  roundId,
+  matchId,
   snapshot,
-  focused,
+  entry,
   canEdit,
+  onSelectPlayer,
 }: {
   overview: FantasyOverview;
-  roundId: string;
+  matchId?: string;
   snapshot?: FantasyMatchPoints;
-  focused: boolean;
+  entry: ReturnType<typeof useFantasyEntry>;
   canEdit: boolean;
+  onSelectPlayer: () => void;
 }) {
-  const entry = useFantasyEntry(overview.tournamentId, roundId, focused && overview.hasEntry);
   const save = useSaveFantasySquad(overview.tournamentId);
   const [selection, select] = useState<{ id: string; version?: number }>();
   const [swapping, setSwapping] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
   const squad = entry.data;
-  const deadline = squad?.roundDeadline;
-  const [expired, setExpired] = useState<string>();
-  useEffect(() => {
-    if (!focused || !deadline || !canEdit) return;
-    const locksAt = Date.parse(deadline);
-    let timer: ReturnType<typeof setTimeout>;
-    function check() {
-      const remaining = locksAt - Date.now();
-      if (remaining <= 0) setExpired(deadline);
-      else timer = setTimeout(check, Math.min(remaining, 86_400_000));
-    }
-    timer = setTimeout(check, 0);
-    return () => clearTimeout(timer);
-  }, [canEdit, deadline, focused]);
-  const editable = canEdit && squad && !squad.isLocked && expired !== deadline;
+  const editable = canEdit && squad && !squad.isLocked && squad.matchId === matchId;
   const players: GroundPlayer[] = snapshot
     ? snapshot.picks.map((p) => {
         const info = squad?.picks.find((s) => s.tournamentPlayerId === p.tournamentPlayerId);
@@ -210,7 +189,7 @@ function RoundGround({
     setSwapping(false);
   }
   async function apply(change: Parameters<typeof changeLineup>[2]) {
-    if (!editable || !squad || !saved || busy.current) return;
+    if (!matchId || !editable || !saved || busy.current) return;
     if (squad.version !== selection?.version) {
       close();
       setError("The lineup changed. Review it and select the player again.");
@@ -219,23 +198,27 @@ function RoundGround({
     busy.current = true;
     try {
       await save.mutateAsync({
-        roundId,
+        matchId,
         expectedVersion: squad.version,
         picks: changeLineup(squad.picks, saved, change),
       });
       setError("");
       close();
     } catch (cause) {
-      await entry.refetch();
+      if (!isConflict(cause)) await entry.refetch();
       close();
       setError(
-        cause instanceof Error ? cause.message : "Could not save the lineup. Review it before trying again.",
+        isConflict(cause)
+          ? "The saved lineup or editable match changed. Review the team before trying again."
+          : cause instanceof Error
+            ? cause.message
+            : "Could not save the lineup. Review it before trying again.",
       );
     } finally {
       busy.current = false;
     }
   }
-  if (!snapshot && !squad) {
+  if (!players.length) {
     if (!overview.hasEntry && canEdit)
       return (
         <ActionButton
@@ -248,7 +231,7 @@ function RoundGround({
       <QueryState
         loading={overview.hasEntry && entry.isLoading}
         error={isNotFound(entry.error) ? null : entry.error}
-        empty="You had no saved squad for this round."
+        empty={matchId ? "You had no saved lineup for this match." : "You have no saved tournament squad."}
         retry={() => void entry.refetch()}
       />
     );
@@ -259,10 +242,12 @@ function RoundGround({
         players={players}
         onSelect={(p) => {
           if (busy.current) return;
+          onSelectPlayer();
           select({ id: p.tournamentPlayerId, version: squad?.version });
           setSwapping(false);
         }}
       />
+      {squad?.isLocked && matchId ? <Text style={styles.meta}>Locked lineup</Text> : null}
       {editable ? (
         <Text style={styles.meta}>
           {squad.transfersRemaining} tournament transfers left · Lineup changes are free

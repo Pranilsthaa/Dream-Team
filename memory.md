@@ -319,11 +319,13 @@ Keep screen-specific forms and panels with the flow that uses them. Squad draft 
 
 ## Fantasy Home match lineups
 
-Fantasy Home summarizes the entry, points, rank, and deadline. Pick team opens the protected `/pick-team` route. Tapping the latest match score opens that fixture’s lineup. Transfers opens `/transfers` with the same tournament and the existing versioned squad editor. Full squads support pitch and list views, player details, and replacement search.
+Fantasy Home summarizes the entry, points, rank, and next editable fixture’s scheduled time. Pick team opens the protected `/pick-team` route. Tapping the latest match score opens that fixture’s lineup. Transfers opens `/transfers` with the same tournament and the existing versioned squad editor. Full squads support pitch and list views, player details, and replacement search.
 
-The team screen’s match selector links published fixtures to fantasy rounds using the public schedule’s nullable `roundId`. Scored matches use the picks and effective player points recorded for that match. Other assigned fixtures use the saved or carried-forward squad for their round. All fixtures in an editable round share a lineup.
+The team screen uses published match IDs. A fixture locks when staff mark it live. Scheduled times are for display. Match-specific entry reads work even if the fixture is outside the loaded schedule pages. Locked matches use their saved lineup and recorded points. A late entrant can have no lineup for an earlier match.
 
 The cricket ground groups starters by role and displays the substitutes below. Player actions save captaincy and substitutions with the squad version. When a captain or vice-captain is substituted, the incoming starter inherits that designation. Internal changes preserve the squad’s player IDs and spend zero tournament transfers. Replacing a squad member with an outside player spends one. The placeholder kits reuse the bundled jersey illustration.
+
+The participant API uses one current squad and transfer allowance per tournament. Saves include the editable match ID and expected squad version. Ambiguous transfer retries reuse the exact request. A conflict refreshes the editable fixture and saved squad while preserving the draft for explicit review. Match Centre no longer exposes round creation or fixture assignment.
 
 ## Native sign-in persistence
 
