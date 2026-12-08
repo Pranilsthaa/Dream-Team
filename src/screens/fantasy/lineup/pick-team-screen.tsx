@@ -1,0 +1,40 @@
+import { useIsFocused, useLocalSearchParams } from "expo-router";
+import { ScrollView } from "react-native";
+
+import { useFantasyOverview, useFantasyPoints } from "@/features/fantasy/hooks";
+import { isFantasyId } from "@/features/fantasy/invite-link";
+import { QueryState } from "@/screens/shared/query-state";
+import { dashboardStyles as shared } from "@/screens/shared/ui";
+import { MatchLineup } from "./match-lineup";
+
+export function PickTeamScreen() {
+  const params = useLocalSearchParams<{ tournamentId?: string; matchId?: string }>();
+  const tournamentId = isFantasyId(params.tournamentId) ? params.tournamentId : undefined;
+  const focused = useIsFocused();
+  const overview = useFantasyOverview(tournamentId, focused);
+  const points = useFantasyPoints(tournamentId, focused && Boolean(overview.data?.hasEntry));
+  return (
+    <ScrollView style={shared.screen} contentContainerStyle={shared.scroll}>
+      {overview.data?.isOpen ? (
+        <>
+          {points.error ? <QueryState error={points.error} retry={() => void points.refetch()} /> : null}
+          <MatchLineup
+            key={tournamentId}
+            overview={overview.data}
+            timezone={overview.data.timezone ?? "UTC"}
+            focused={focused}
+            matches={points.data?.matches ?? []}
+            initialMatch={isFantasyId(params.matchId) ? params.matchId : undefined}
+          />
+        </>
+      ) : (
+        <QueryState
+          loading={Boolean(tournamentId) && overview.isLoading}
+          error={overview.error}
+          empty="No tournament lineup is available."
+          retry={() => void overview.refetch()}
+        />
+      )}
+    </ScrollView>
+  );
+}

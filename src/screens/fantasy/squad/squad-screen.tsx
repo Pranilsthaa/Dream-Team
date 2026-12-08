@@ -1,3 +1,4 @@
+import { CricketGround, PlayerIdentity } from "@/screens/fantasy/cricket-ground";
 import { Check, ChevronDown, Shirt } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +8,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "r
 import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
-import { createRequestId, formatMoney, fromCents, isConflict, isNotFound } from "@/features/fantasy/format";
+import { createRequestId, formatMoney, fromCents, toCents, isConflict, isNotFound } from "@/features/fantasy/format";
 import { useFantasyEntry, useFantasyOverview, useSaveFantasySquad } from "@/features/fantasy/hooks";
 import { isFantasyId } from "@/features/fantasy/invite-link";
 import { continueInviteAfterSquad, usePendingFantasyInvite } from "@/features/fantasy/pending-invite";
@@ -244,10 +245,10 @@ function RoundSquad({
   const activePlayer = activeSlot?.player;
   const status = locked ? "Locked" : editable ? "Open for edits" : "Read-only";
   const panelTitle = panel?.kind === "rounds" ? "Choose round"
-    : panel?.kind === "pool" ? "Choose player"
+    : panel?.kind === "pool" ? (activePlayer ? "Select replacement" : "Add player")
     : panel?.kind === "history" ? "Transfer history"
     : panel?.kind === "lineup" ? "Swap starting and bench slots"
-    : activePlayer?.name ?? "Player";
+    : "Player details";
 
   return (
     <View style={styles.screen}>
@@ -304,7 +305,13 @@ function RoundSquad({
             <SquadLimits review={review} rules={ruleSet} editable={editable} />
             {editable || retryInput || authoritative ? (
               <>
-                {([true, false] as const).map((starting) => {
+                {draft.slots.every(slot => slot.player) ? (
+                  <CricketGround players={draft.slots.flatMap(({ player, isStarting }, index) => player ? [{
+                    tournamentPlayerId: player.id, playerName: player.name, role: player.role, teamCode: player.teamCode,
+                    slot: index + 1, isStarting, isCaptain: draft.captainId === player.id, isViceCaptain: draft.viceCaptainId === player.id,
+                    priceLabel: review.budget === null ? undefined : formatMoney(player.price),
+                  }] : [])} onSelect={player => setPanel({ kind: "player", index: player.slot - 1 })} />
+                ) : ([true, false] as const).map((starting) => {
                   const positions = draft.slots.map((slot, index) => ({ ...slot, index }))
                     .filter(({ isStarting, player }) => isStarting === starting && (editable || retryInput || player));
                   if (!positions.length) return null;
@@ -343,7 +350,7 @@ function RoundSquad({
             {editable && isDirty && !feedback?.resolution ? (
               <View style={styles.stack}>
                 {review.errors.map((message) => <Text key={message} style={shared.body}>{message}</Text>)}
-                {roleLimitExceeded ? <Text style={shared.body}>Review the role limits above.</Text> : null}
+                {roleLimitExceeded ? <Text style={shared.body}>Review the squad role limits.</Text> : null}
                 {teamCapExceeded ? <Text style={shared.body}>Your squad exceeds a team limit.</Text> : null}
               </View>
             ) : null}
@@ -391,12 +398,18 @@ function RoundSquad({
         ) : null}
         {panel?.kind === "history" ? <FantasyTransferHistory tournamentId={tournamentId} timezone={timezone} /> : null}
         {panel?.kind === "pool" && canEditDraft ? (
+          <>
+            {activePlayer ? <Text style={shared.cardTitle}>Outgoing · {activePlayer.name}</Text> : null}
+            {review.remaining !== null ? <Text style={shared.body}>Available for this slot · {fromCents(review.remaining + (toCents(activePlayer?.price) ?? 0))}</Text> : null}
           <FantasyPoolPicker tournamentId={tournamentId} teams={overview.poolTeams ?? []} pickedIds={pickedIds}
             budgeted={review.budget !== null} onPick={(player) => pickPlayer(panel.index, player)} />
+          </>
         ) : null}
-        {panel?.kind === "player" && activeSlot && activePlayer && canEditDraft ? (
+        {panel?.kind === "player" && activeSlot && activePlayer ? (
           <>
-            <Text style={shared.body}>{activePlayer.teamCode} · {squadRoleLabel(activePlayer.role)}</Text>
+            <PlayerIdentity name={activePlayer.name} team={activePlayer.teamCode} role={squadRoleLabel(activePlayer.role)}
+              detail={review.budget === null ? undefined : "Squad price · " + formatMoney(activePlayer.price)} />
+            {canEditDraft ? <>
             {activeSlot.isStarting ? (
               <>
                 <ActionButton disabled={draft.captainId === activePlayer.id}
@@ -412,8 +425,9 @@ function RoundSquad({
                 {activeSlot.isStarting ? "Move to bench" : "Move to starting lineup"}
               </ActionButton>
             ) : null}
-            <ActionButton variant="secondary" onPress={() => setPanel({ kind: "pool", index: panel.index })}>Change player</ActionButton>
+            <ActionButton variant="secondary" onPress={() => setPanel({ kind: "pool", index: panel.index })}>Select replacement</ActionButton>
             <ActionButton variant="danger" onPress={() => pickPlayer(panel.index, null)}>Remove player</ActionButton>
+            </> : null}
           </>
         ) : null}
         {panel?.kind === "lineup" && activeSlot && canEditDraft ? (
@@ -437,6 +451,7 @@ function SquadLimits({
   rules: FantasyOverview["ruleSet"];
   editable: boolean;
 }) {
+  const [showLimits, setShowLimits] = useState(false);
   const { budget, spent, remaining, transfers, transfersRemaining } = review;
   const progress = budget === null ? 0 : budget > 0 ? Math.min(spent / budget, 1) : Number(spent > 0);
   return (
@@ -460,7 +475,11 @@ function SquadLimits({
         {transfersRemaining} {transfersRemaining === 1 ? "transfer" : "transfers"} available
         {editable && transfers > 0 ? ` · ${transfers} used by this draft` : ""}
       </Text>
-      {editable ? (
+      {editable && (rules.maxPerTeam !== null || Object.keys(rules.roleLimits).length > 0) ?
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showLimits }} onPress={() => setShowLimits(!showLimits)}>
+          <Text style={styles.badge}>{showLimits ? "Hide squad limits" : "View squad limits"}</Text>
+        </Pressable> : null}
+      {editable && showLimits ? (
         <>
           {Object.entries(rules.roleLimits).map(([role, { min, max }]) => {
             const count = review.roleCounts.get(role) ?? 0;

@@ -316,3 +316,11 @@ All five fantasy implementation checkpoints are implemented. Checkpoint 5 is rea
 Expo Router entries in `src/app/` import presentation modules from `src/screens/`. The main tab layout lives in `main/`. Participant flows live in `fantasy/home/`, `fantasy/squad/`, `fantasy/groups/`, `matches/`, and `leagues/`. The workspace picker lives in `workspace/`. Match Centre keeps its shell and tab-level UI in `management/`, with folders for fantasy setup, schedule, teams, and scoring. Components reused by multiple screen areas, including tournament selection and paginated query feedback, live in `screens/shared/`.
 
 Keep screen-specific forms and panels with the flow that uses them. Squad draft construction and review live in `src/features/fantasy/squad-draft.ts`, alongside the fantasy types and calculations. Shared numeric form validation lives in `src/lib/form-validation.ts`.
+
+## Fantasy Home match lineups
+
+Fantasy Home summarizes the entry, points, rank, and deadline. Pick team opens the protected `/pick-team` route. Tapping the latest match score opens that fixture’s lineup. Transfers opens `/transfers` with the same tournament and the existing versioned squad editor. Full squads support pitch and list views, player details, and replacement search.
+
+The team screen’s match selector links published fixtures to fantasy rounds using the public schedule’s nullable `roundId`. Scored matches use the picks and effective player points recorded for that match. Other assigned fixtures use the saved or carried-forward squad for their round. All fixtures in an editable round share a lineup.
+
+The cricket ground groups starters by role and displays the substitutes below. Player actions save captaincy and substitutions with the squad version. When a captain or vice-captain is substituted, the incoming starter inherits that designation. Internal changes preserve the squad’s player IDs and spend zero tournament transfers. Replacing a squad member with an outside player spends one. The placeholder kits reuse the bundled jersey illustration.

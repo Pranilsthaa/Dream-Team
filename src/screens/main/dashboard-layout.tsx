@@ -2,7 +2,9 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
 import { useLeagues } from "@/features/leagues/hooks";
 import { useAuth } from "@/providers/auth-provider";
+import { DashboardIcon, type IconName } from "@/screens/shared/icon";
 import { TournamentPicker } from "@/screens/shared/tournament-picker";
+import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import { router } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { StatusBar } from "expo-status-bar";
@@ -10,8 +12,6 @@ import { ClipboardList } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { DashboardIcon, type IconName } from "@/screens/shared/icon";
-import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 
 const tabs: { route: string; label: string; icon: IconName }[] = [
   { route: "home", label: "Fantasy", icon: "home" },
@@ -22,7 +22,9 @@ export function DashboardLayout() {
   const { top } = useSafeAreaInsets();
   const { session } = useAuth();
   const leagues = useLeagues();
-  const managesLeague = leagues.data?.pages.some((page) => page.data.length > 0);
+  const managesLeague = leagues.data?.pages.some(
+    (page) => page.data.length > 0,
+  );
   const username = session.user?.username ?? "Captain";
   const [updatesOpen, setUpdatesOpen] = useState(false);
   return (
@@ -54,7 +56,7 @@ export function DashboardLayout() {
               <ClipboardList color={theme.colors.accent} size={22} />
             </Pressable>
           ) : null}
-          <Pressable
+          {/* <Pressable
             accessibilityRole="button"
             accessibilityLabel="Notifications"
             onPress={() => setUpdatesOpen(true)}
@@ -62,7 +64,7 @@ export function DashboardLayout() {
           >
             <DashboardIcon name="bell" color={theme.colors.text} size={22} />
             <View style={styles.notificationDot} />
-          </Pressable>
+          </Pressable> */}
         </View>
         <TournamentPicker />
         <Tabs
