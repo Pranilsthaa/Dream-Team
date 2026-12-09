@@ -6,19 +6,20 @@ import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
 import { formatMultiplier, formatPoints } from "@/features/fantasy/format";
 import type { FantasyEntryPoints, FantasyMatchPoints, FantasyPickPoints, FantasyScoringRule } from "@/features/fantasy/types";
-import { QueryState } from "@/screens/shared/query-state";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 
 type Props = {
   points?: FantasyEntryPoints;
   rules: FantasyScoringRule[];
   loading: boolean;
+  paused: boolean;
   error: Error | null;
   onRefresh: () => void;
   onMatch: (matchId: string) => void;
 };
 
-export function FantasyPointsBreakdown({ points, rules, loading, error, onRefresh, onMatch }: Props) {
+export function FantasyPointsBreakdown({ points, rules, loading, paused, error, onRefresh, onMatch }: Props) {
   const [openMatchId, setOpenMatchId] = useState<string>();
   const labels = new Map(rules.map((rule) => [rule.statKey, rule.statName]));
   return (
@@ -26,7 +27,7 @@ export function FantasyPointsBreakdown({ points, rules, loading, error, onRefres
       {points ? <Text style={shared.cardTitle}>{formatPoints(points.totalPoints, 4)} total points</Text> : null}
       {points?.pointsPending ? <Text style={styles.pending}>Scoring is in progress.</Text> : null}
       {error || !points?.matches.length ? (
-        <QueryState loading={loading} error={error}
+        <FantasyQueryState label="Loading points breakdown" loading={loading} paused={paused} error={error}
           empty={points?.pointsPending ? "Match breakdowns will appear after scoring." : "No match points to show yet."}
           retry={onRefresh}
         />

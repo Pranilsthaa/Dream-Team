@@ -9,7 +9,7 @@ import { theme } from "@/constants/theme";
 import { isNotFound } from "@/features/fantasy/format";
 import { useCreateFantasyGroup, useFantasyGroups } from "@/features/fantasy/hooks";
 import { AuthField } from "@/screens/auth/auth-field";
-import { QueryState } from "@/screens/shared/query-state";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { TournamentPicker } from "@/screens/shared/tournament-picker";
 import { Card, SectionHeading, dashboardStyles as shared } from "@/screens/shared/ui";
 
@@ -40,7 +40,7 @@ export function FantasyGroupsPanel({
       <TournamentPicker />
       <ActionButton variant="secondary" onPress={() => router.navigate("/fantasy-invite")}>Join with code</ActionButton>
       {tournamentId && (groups.error || !rows.length) ? (
-        <QueryState loading={groups.isLoading} error={isNotFound(groups.error) ? null : groups.error}
+        <FantasyQueryState label="Loading fantasy groups" paused={!groups.data && groups.isPaused} loading={groups.isLoading} error={isNotFound(groups.error) ? null : groups.error}
           empty={isNotFound(groups.error) ? "Fantasy entries aren’t open for this tournament." : "You haven’t joined any groups in this tournament."}
           retry={() => void groups.refetch()} />
       ) : null}

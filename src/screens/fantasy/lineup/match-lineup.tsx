@@ -11,7 +11,7 @@ import { useFantasyEntry, useSaveFantasySquad } from "@/features/fantasy/hooks";
 import { changeLineup } from "@/features/fantasy/lineup";
 import type { FantasyMatchPoints, FantasyOverview, SquadPick } from "@/features/fantasy/types";
 import { usePublicSchedule, type Fixture } from "@/features/leagues/schedule";
-import { QueryState } from "@/screens/shared/query-state";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { dashboardStyles as shared } from "@/screens/shared/ui";
 import { CricketGround, PlayerIdentity, type GroundPlayer } from "../cricket-ground";
 
@@ -132,9 +132,9 @@ export function MatchLineup({
               {"Match " + m.matchNumber + " · " + formatPoints(m.points) + " pts"}
             </ActionButton>
           ))}
-        {schedule.error || !fixtures.length ? (
-          <QueryState
-            loading={schedule.isLoading}
+        {schedule.error || (!fixtures.length && !editable && !matches.length) ? (
+          <FantasyQueryState label="Loading matches"
+            paused={!schedule.data && schedule.isPaused} loading={schedule.isLoading}
             error={schedule.error}
             empty="No published matches."
             retry={() => void schedule.refetch()}
@@ -228,8 +228,8 @@ function FixtureGround({
         </ActionButton>
       );
     return (
-      <QueryState
-        loading={overview.hasEntry && entry.isLoading}
+      <FantasyQueryState label="Loading lineup"
+        paused={!entry.data && entry.isPaused} loading={overview.hasEntry && entry.isLoading}
         error={isNotFound(entry.error) ? null : entry.error}
         empty={matchId ? "You had no saved lineup for this match." : "You have no saved tournament squad."}
         retry={() => void entry.refetch()}

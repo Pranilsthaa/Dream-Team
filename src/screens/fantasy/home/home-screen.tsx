@@ -13,11 +13,12 @@ import { ArrowLeftRight, Shirt, Shield } from "lucide-react-native";
 import { FantasyPointsBreakdown } from "./fantasy-points-breakdown";
 import { FantasyStandings } from "@/screens/fantasy/fantasy-standings";
 import { DashboardIcon, type IconName } from "@/screens/shared/icon";
-import { QueryState } from "@/screens/shared/query-state";
+import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { Card, SectionHeading, dashboardStyles as shared } from "@/screens/shared/ui";
 
 const actions: { label: string; icon: IconName }[] = [
-  { label: "Create league", icon: "plus" },
+  { label: "Create group", icon: "plus" },
   { label: "Join with code", icon: "link" },
   { label: "Fixtures", icon: "matches" },
 ];
@@ -31,9 +32,9 @@ export function HomeScreen() {
       {tournament ? (
         <TournamentFantasy key={tournament.id} tournamentId={tournament.id} timezone={tournament.timezone} />
       ) : (
-        <ScrollView contentContainerStyle={shared.scroll}>
+        <ScrollView contentContainerStyle={[shared.scroll, styles.content]}>
           <FantasyHeading />
-          <QueryState loading={query.isLoading} error={query.error}
+          <FantasyQueryState label="Loading fantasy dashboard" layout="summary" paused={!query.data && query.isPaused} loading={query.isLoading} error={query.error}
             empty={query.data ? "No published tournaments yet." : "Waiting for a connection."}
             retry={() => void query.refetch()} />
         </ScrollView>
@@ -62,17 +63,16 @@ function TournamentFantasy({ tournamentId, timezone }: { tournamentId: string; t
   const pointsPending = standings.data?.pages[0]?.pointsPending || points.data?.pointsPending;
   const recalculationPending = points.data?.matches.some((match) => match.recalculationPending);
 
-  function refresh() {
-    void overviewQuery.refetch();
-    if (overview) void standings.refetch();
-    if (overview?.hasEntry) void points.refetch();
-  }
+  const pullRefresh = usePullRefresh(() => Promise.all([
+    overviewQuery.refetch(),
+    overview && standings.refetch(),
+    overview?.hasEntry && points.refetch(),
+  ]));
 
   return (
     <View style={shared.screen}>
-      <ScrollView contentContainerStyle={shared.scroll}
-        refreshControl={<RefreshControl onRefresh={refresh} tintColor={theme.colors.accent}
-          refreshing={overviewQuery.isRefetching || standings.isRefetching || points.isRefetching} />}>
+      <ScrollView contentContainerStyle={[shared.scroll, styles.content]}
+        refreshControl={<RefreshControl {...pullRefresh} tintColor={theme.colors.accent} />}>
         <FantasyHeading />
         {unavailable ? (
           <Card style={styles.stack}>
@@ -83,7 +83,7 @@ function TournamentFantasy({ tournamentId, timezone }: { tournamentId: string; t
         ) : (
           <>
             {!overview || overviewQuery.error ? (
-              <QueryState loading={!overview && overviewQuery.isLoading} error={overviewQuery.error}
+              <FantasyQueryState label="Loading fantasy dashboard" layout="summary" paused={!overviewQuery.data && overviewQuery.isPaused} loading={!overview && overviewQuery.isLoading} error={overviewQuery.error}
                 empty="Fantasy is unavailable." retry={() => void overviewQuery.refetch()} />
             ) : null}
             {overview ? (
@@ -92,19 +92,6 @@ function TournamentFantasy({ tournamentId, timezone }: { tournamentId: string; t
                   points={points.data?.totalPoints ?? myStanding?.totalPoints}
                   pending={recalculationPending ? "Recalculation pending" : pointsPending ? "Scoring pending" : undefined}
                   latest={points.data?.matches.at(-1)} onPoints={() => setSheet("points")}
-                />
-                <SectionHeading action="How points work" onPress={() => setSheet("rules")}>Scoring rules</SectionHeading>
-                <Card style={styles.stack}>
-                  <Text style={shared.cardTitle}>{overview.ruleSet.name}</Text>
-                  <Text style={shared.body}>
-                    {overview.ruleSet.scoringRules.length} scoring metrics · {formatMultiplier(overview.ruleSet.captainMultiplier)} captain multiplier
-                  </Text>
-                </Card>
-                <SectionHeading>Tournament standings</SectionHeading>
-                <FantasyStandings pages={standings.data?.pages} loading={standings.isLoading}
-                  error={standings.error} hasMore={standings.hasNextPage} loadingMore={standings.isFetchingNextPage}
-                  onMore={() => void standings.fetchNextPage({ cancelRefetch: false })}
-                  onRefresh={() => void standings.refetch()}
                 />
                 <SectionHeading>Quick actions</SectionHeading>
                 <View style={styles.actions}>
@@ -120,6 +107,19 @@ function TournamentFantasy({ tournamentId, timezone }: { tournamentId: string; t
                     </Pressable>
                   ))}
                 </View>
+                <SectionHeading action="How points work" onPress={() => setSheet("rules")}>Scoring rules</SectionHeading>
+                <Card style={styles.stack}>
+                  <Text style={shared.cardTitle}>{overview.ruleSet.name}</Text>
+                  <Text style={shared.body}>
+                    {overview.ruleSet.scoringRules.length} scoring metrics · {formatMultiplier(overview.ruleSet.captainMultiplier)} captain multiplier
+                  </Text>
+                </Card>
+                <SectionHeading>Tournament standings</SectionHeading>
+                <FantasyStandings pages={standings.data?.pages} paused={!standings.data && standings.isPaused} loading={standings.isLoading}
+                  error={standings.error} hasMore={standings.hasNextPage} loadingMore={standings.isFetchingNextPage}
+                  onMore={() => void standings.fetchNextPage({ cancelRefetch: false })}
+                  onRefresh={() => void standings.refetch()}
+                />
               </>
             ) : null}
           </>
@@ -129,7 +129,7 @@ function TournamentFantasy({ tournamentId, timezone }: { tournamentId: string; t
         title={sheet === "points" ? "Points breakdown" : "How points work"}>
         {sheet === "points" && overview?.hasEntry ? (
           <FantasyPointsBreakdown points={points.data} rules={overview.ruleSet.scoringRules}
-            loading={points.isLoading} error={points.error} onRefresh={() => void points.refetch()} onMatch={(matchId) => {
+            paused={!points.data && points.isPaused} loading={points.isLoading} error={points.error} onRefresh={() => void points.refetch()} onMatch={(matchId) => {
               setSheet(null);
               router.push({ pathname: "/pick-team", params: { tournamentId, matchId } });
             }} />
@@ -164,18 +164,20 @@ function TournamentSummary({
           {overview.entryName ? <Text style={shared.body}>{overview.tournamentName}</Text> : null}
         </View>
       </View>
-      <View style={styles.stats}>
-        <SummaryStat label="Rank" value={rank === undefined ? "—" : `#${rank}`} />
-        <Pressable disabled={!overview.hasEntry} accessibilityRole="button" accessibilityLabel="View total points breakdown"
-          onPress={onPoints} style={styles.score}>
-          <Text style={styles.scoreValue}>{formatPoints(points, 4)}</Text>
-          <Text style={styles.heroCopy}>Total points ›</Text>
-        </Pressable>
-        {latest ? <Pressable accessibilityRole="button" accessibilityLabel={`View match ${latest.matchNumber} lineup`}
-          style={styles.stat} onPress={() => router.push({ pathname: "/pick-team", params: { tournamentId: overview.tournamentId, matchId: latest.matchId } })}>
-          <Text style={styles.statValue}>{formatPoints(latest.points)}</Text><Text style={shared.body}>Match {latest.matchNumber} ›</Text>
-        </Pressable> : null}
-      </View>
+      {overview.hasEntry ? (
+        <View style={styles.stats}>
+          <SummaryStat label="Rank" value={rank === undefined ? "—" : `#${rank}`} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`View total points breakdown, ${formatPoints(points, 4)} points`}
+            onPress={onPoints} style={styles.score}>
+            <Text style={styles.scoreValue}>{formatPoints(points, 4)}</Text>
+            <Text style={styles.heroCopy}>Total points ›</Text>
+          </Pressable>
+          {latest ? <Pressable accessibilityRole="button" accessibilityLabel={`View match ${latest.matchNumber} lineup`}
+            style={styles.stat} onPress={() => router.push({ pathname: "/pick-team", params: { tournamentId: overview.tournamentId, matchId: latest.matchId } })}>
+            <Text style={styles.statValue}>{formatPoints(latest.points)}</Text><Text style={shared.body}>Match {latest.matchNumber} ›</Text>
+          </Pressable> : null}
+        </View>
+      ) : null}
       {pending ? <Text accessibilityLiveRegion="polite" style={styles.pending}>{pending}</Text> : null}
       <Text style={styles.heroCopy}>
         {fixture ? `Next editable match · Match ${fixture.matchNumber} · Scheduled ${date} · ${timezone}` : "Squad edits are closed. No upcoming fixture."}
@@ -221,6 +223,7 @@ function PublishedRules({ rules }: { rules: FantasyOverview["ruleSet"] }) {
 
 const { colors, fonts } = theme;
 const styles = StyleSheet.create({
+  content: { width: "100%", maxWidth: 760, alignSelf: "center" },
   stack: { gap: 10 },
   identity: { flexDirection: "row", gap: 12, alignItems: "center" },
   crest: { padding: 10, backgroundColor: colors.deep, borderRadius: 14 },

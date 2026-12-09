@@ -21,6 +21,8 @@ import type { FantasyInvitation } from "@/features/fantasy/types";
 import { AuthField } from "@/screens/auth/auth-field";
 import { FantasyStandings } from "@/screens/fantasy/fantasy-standings";
 import { QueryState } from "@/screens/shared/query-state";
+import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { Card, SectionHeading, dashboardStyles as shared } from "@/screens/shared/ui";
 
 export function FantasyGroupScreen() {
@@ -35,12 +37,12 @@ function GroupDetail({ tournamentId, groupId }: { tournamentId: string; groupId:
   const focused = useIsFocused();
   const standings = useFantasyGroupStandings(tournamentId, groupId, focused);
   const first = standings.data?.pages[0];
+  const pullRefresh = usePullRefresh(() => standings.refetch());
   const denied = isForbidden(standings.error);
 
   return (
     <ScrollView style={shared.screen} contentContainerStyle={shared.scroll} keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl tintColor={theme.colors.accent} refreshing={standings.isRefetching}
-        onRefresh={() => void standings.refetch()} />}>
+      refreshControl={<RefreshControl tintColor={theme.colors.accent} {...pullRefresh} />}>
       {denied ? (
         <Card style={styles.stack}>
           <Text style={shared.cardTitle}>This group is private</Text>
@@ -51,7 +53,7 @@ function GroupDetail({ tournamentId, groupId }: { tournamentId: string; groupId:
         <>
           <SectionHeading>{first?.groupName ?? "Private group"}</SectionHeading>
           {first?.pointsPending ? <Text accessibilityLiveRegion="polite" style={styles.warning}>Scoring pending</Text> : null}
-          <FantasyStandings pages={standings.data?.pages} loading={standings.isLoading} error={standings.error}
+          <FantasyStandings pages={standings.data?.pages} paused={!standings.data && standings.isPaused} loading={standings.isLoading} error={standings.error}
             hasMore={standings.hasNextPage} loadingMore={standings.isFetchingNextPage}
             onMore={() => void standings.fetchNextPage({ cancelRefetch: false })}
             onRefresh={() => void standings.refetch()} />
@@ -77,7 +79,7 @@ function Invitations({ tournamentId, groupId }: { tournamentId: string; groupId:
     <View style={styles.stack}>
       <SectionHeading action="+ Create" onPress={() => setEditor({ kind: "create" })}>Invitations</SectionHeading>
       {invitations.error || !rows.length ? (
-        <QueryState loading={invitations.isLoading} error={invitations.error}
+        <FantasyQueryState label="Loading invitations" paused={!invitations.data && invitations.isPaused} loading={invitations.isLoading} error={invitations.error}
           empty="No invitations yet." retry={() => void invitations.refetch()} />
       ) : null}
       {rows.map((invite) => (

@@ -10,7 +10,8 @@ import type { Tournament } from "@/features/leagues/api";
 import { tournamentPath, useSetupList, type Registration } from "@/features/leagues/match-setup";
 import { MatchCentreTabScroll, useMatchCentre } from "@/screens/management/match-centre-screen";
 import { NoticeBanner, StatusPill } from "@/screens/management/match-centre-ui";
-import { QueryState } from "@/screens/shared/query-state";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
+import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
 import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import { FantasyPricingForm, fantasyRoleLabel } from "./fantasy-forms";
 
@@ -29,17 +30,16 @@ function TournamentPlayerPool({ leagueId, tournament, canManage }: {
   const roster = useSetupList<Registration>(`${tournamentPath(leagueId, tournament.id)}/players`, Boolean(setup.data));
   const canEdit = canManage && tournament.status !== "completed" && tournament.status !== "archived";
 
-  function refresh() {
-    void setup.refetch();
-    if (setup.data) void roster.refetch();
-  }
+  const pullRefresh = usePullRefresh(() => Promise.all([
+    setup.refetch(), setup.data && roster.refetch(),
+  ]));
 
   return (
-    <MatchCentreTabScroll refreshing={setup.isRefetching || roster.isRefetching} onRefresh={refresh}>
+    <MatchCentreTabScroll {...pullRefresh}>
       {() => (
         <>
           {!setup.data || setup.error ? (
-            <QueryState loading={!setup.data && setup.isFetching} error={setup.error}
+            <FantasyQueryState label="Loading fantasy setup" paused={!setup.data && setup.isPaused} loading={setup.isLoading} error={setup.error}
               empty="Fantasy setup is unavailable." retry={() => void setup.refetch()} />
           ) : null}
           {setup.data ? <PlayerPool tournament={tournament} setup={setup.data} roster={roster} canEdit={canEdit} /> : null}
@@ -85,7 +85,7 @@ function PlayerPool({ tournament, setup, roster, canEdit }: {
           {setup.poolSummary.activeRegistrations} eligible of {setup.poolSummary.totalRegistrations} registered · {setup.poolSummary.pricedActiveRegistrations} eligible with prices
         </Text>
         {roster.error || !players.length ? (
-          <QueryState loading={!page && roster.isFetching} error={roster.error}
+          <FantasyQueryState label="Loading registered players" paused={!roster.data && roster.isPaused} loading={roster.isLoading} error={roster.error}
             empty="No players registered for this tournament." retry={() => void roster.refetch()} />
         ) : null}
         {players.some(({ price }) => price === undefined) ? (

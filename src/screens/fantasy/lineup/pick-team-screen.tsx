@@ -4,6 +4,7 @@ import { ScrollView } from "react-native";
 import { useFantasyOverview, useFantasyPoints } from "@/features/fantasy/hooks";
 import { isFantasyId } from "@/features/fantasy/invite-link";
 import { QueryState } from "@/screens/shared/query-state";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { dashboardStyles as shared } from "@/screens/shared/ui";
 import { MatchLineup } from "./match-lineup";
 
@@ -29,8 +30,8 @@ export function PickTeamScreen() {
           />
         </>
       ) : (
-        <QueryState
-          loading={Boolean(tournamentId) && overview.isLoading}
+        <FantasyQueryState label="Loading lineup"
+          paused={!overview.data && overview.isPaused} loading={Boolean(tournamentId) && overview.isLoading}
           error={overview.error}
           empty="No tournament lineup is available."
           retry={() => void overview.refetch()}

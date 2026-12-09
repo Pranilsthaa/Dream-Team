@@ -4,11 +4,12 @@ import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
 import { formatPoints } from "@/features/fantasy/format";
 import type { FantasyStandingRow, FantasyStandingsPage } from "@/features/fantasy/types";
-import { QueryState } from "@/screens/shared/query-state";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 
 type Props = {
   pages?: FantasyStandingsPage[];
   loading: boolean;
+  paused: boolean;
   error: Error | null;
   hasMore: boolean;
   loadingMore: boolean;
@@ -16,7 +17,7 @@ type Props = {
   onRefresh: () => void;
 };
 
-export function FantasyStandings({ pages, loading, error, hasMore, loadingMore, onMore, onRefresh }: Props) {
+export function FantasyStandings({ pages, loading, paused, error, hasMore, loadingMore, onMore, onRefresh }: Props) {
   const mine = pages?.[0]?.myStanding;
   const entries = new Map<string, FantasyStandingRow>();
   for (const page of pages ?? []) {
@@ -31,7 +32,7 @@ export function FantasyStandings({ pages, loading, error, hasMore, loadingMore, 
       {mine ? <StandingRow row={mine} pinned /> : null}
       {Array.from(entries.values(), (row) => <StandingRow key={row.entryId} row={row} />)}
       {error || (!mine && !entries.size) ? (
-        <QueryState loading={loading} error={error} empty="No entries in the standings yet." retry={onRefresh} />
+        <FantasyQueryState label="Loading standings" loading={loading} paused={paused} error={error} empty="No entries in the standings yet." retry={onRefresh} />
       ) : null}
       {hasMore ? (
         <ActionButton variant="secondary" loading={loadingMore} onPress={onMore}>More standings</ActionButton>

@@ -20,6 +20,8 @@ import { AuthField } from "@/screens/auth/auth-field";
 import { draftPicks, makePoolPick, makeSquadDraft, reviewSquad, type SquadDraft } from "@/features/fantasy/squad-draft";
 import { FantasyPoolPicker, FantasyTransferHistory, squadRoleLabel } from "./fantasy-squad-sheets";
 import { QueryState } from "@/screens/shared/query-state";
+import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { TournamentPicker } from "@/screens/shared/tournament-picker";
 import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 
@@ -41,7 +43,7 @@ export function SquadScreen() {
         </>
       ) : (
         <View style={shared.scroll}>
-          <QueryState loading={query.isLoading} error={query.error}
+          <FantasyQueryState label="Loading squad" paused={!query.data && query.isPaused} loading={query.isLoading} error={query.error}
             empty={query.data ? "No published tournaments yet." : "Waiting for a connection."}
             retry={() => void query.refetch()} />
         </View>
@@ -55,10 +57,10 @@ function TournamentSquad({ tournamentId, timezone }: { tournamentId: string; tim
   const overview = useFantasyOverview(tournamentId, focused);
   const data = overview.data;
   if (!data || !data.isOpen) {
-    const unavailable = isNotFound(overview.error);
+    const unavailable = isNotFound(overview.error) || data?.isOpen === false;
     return (
       <View style={shared.scroll}>
-        <QueryState loading={overview.isLoading} error={unavailable ? null : overview.error}
+        <FantasyQueryState label="Loading squad" paused={!overview.data && overview.isPaused} loading={overview.isLoading} error={unavailable ? null : overview.error}
           empty={unavailable ? "Fantasy entries aren’t open for this tournament." : "Fantasy setup is unavailable."}
           retry={() => void overview.refetch()} />
         {unavailable ? <ActionButton variant="secondary" onPress={() => void overview.refetch()}>Refresh fantasy status</ActionButton> : null}
@@ -82,6 +84,7 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
   const invite = usePendingFantasyInvite((state) => state.pending);
   const joiningGroup = invite?.squadTournamentId === tournamentId && invite.accountId === session.user?.id;
   const entry = useFantasyEntry(tournamentId);
+  const pullRefresh = usePullRefresh(() => Promise.all([refreshOverview(), entry.refetch()]));
   const fixture = overview.editableFixture;
   const [draftMatchId, setDraftMatchId] = useState(fixture?.id);
   const save = useSaveFantasySquad(tournamentId);
@@ -100,14 +103,15 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
   const { isDirty, isSubmitting } = formState;
   const authoritative = entry.data ?? baseline;
   const hasEditableFixture = Boolean(fixture) && !isNotFound(overviewError);
-  const canCreate = !overview.hasEntry && !authoritative && hasEditableFixture;
+  const missingEntry = !authoritative && isNotFound(entry.error);
+  const canCreate = !overview.hasEntry && !authoritative && hasEditableFixture && (entry.isSuccess || missingEntry);
   const editable = hasEditableFixture && (canCreate || Boolean(
     authoritative && !authoritative.isLocked && authoritative.matchId === fixture?.id,
   ));
   const busy = save.isPending || isSubmitting || reloading || Boolean(retryInput);
   const requiresReview = isDirty && draftMatchId !== fixture?.id;
   const canEditDraft = editable && !busy && !feedback?.resolution && !requiresReview;
-  const missingEntry = !authoritative && isNotFound(entry.error);
+  const loadError = overviewError ?? (missingEntry ? null : entry.error);
   const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
 
   const { refetch: refreshEntry } = entry;
@@ -244,8 +248,7 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
   return (
     <View style={styles.screen}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[shared.scroll, styles.stack]}
-        refreshControl={<RefreshControl refreshing={entry.isRefetching} tintColor={theme.colors.accent}
-          onRefresh={() => { void refreshOverview(); void entry.refetch(); }} />}>
+        refreshControl={<RefreshControl {...pullRefresh} tintColor={theme.colors.accent} />}>
         <Card style={styles.stack}>
           <Text accessibilityRole="header" style={shared.cardTitle}>{fixture ? `Match ${fixture.matchNumber}` : "Tournament squad"}</Text>
           {joiningGroup ? <Text style={shared.body}>{overview.tournamentName}</Text> : null}
@@ -263,15 +266,15 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
           ) : null}
         </Card>
 
-        {overviewError || (entry.error && !missingEntry) ? (
-          <QueryState error={overviewError ?? entry.error} retry={() => { void refreshOverview(); void entry.refetch(); }} />
+        {loadError ? (
+          <QueryState error={loadError} retry={() => { void refreshOverview(); void entry.refetch(); }} />
         ) : null}
         {!authoritative && !editable && !retryInput && !isDirty ? (
-          <QueryState
-            loading={entry.isLoading}
+          loadError ? null : <FantasyQueryState label="Loading squad"
+            paused={!entry.data && entry.isPaused} loading={entry.isLoading}
             empty={overview.hasEntry
               ? missingEntry ? "No saved squad is available." : "Squad unavailable."
-              : fixture ? "Loading the current squad for this match." : "There is no upcoming match for a new entry."}
+              : fixture ? "Waiting for a connection to load your squad." : "There is no upcoming match for a new entry."}
           />
         ) : (
           <>
@@ -336,7 +339,7 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
               </View>
             ) : null}
             {editable && !feedback?.resolution && !requiresReview ? (
-              <ActionButton loading={busy} disabled={!canEditDraft || !isDirty || review.errors.length > 0 || roleLimitExceeded || teamCapExceeded}
+              <ActionButton loading={isSubmitting || save.isPending} disabled={!canEditDraft || !isDirty || review.errors.length > 0 || roleLimitExceeded || teamCapExceeded}
                 onPress={() => void submit()}>
                 {authoritative ? `Save squad · ${transferLabel}` : "Create fantasy entry"}
               </ActionButton>

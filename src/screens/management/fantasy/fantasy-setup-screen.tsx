@@ -17,7 +17,8 @@ import { fantasyKeys } from "@/features/fantasy/keys";
 import type { FantasyRuleSet, FantasySetup, ScoringRunStatus } from "@/features/fantasy/types";
 import type { Tournament } from "@/features/leagues/api";
 import { useAuth } from "@/providers/auth-provider";
-import { QueryState } from "@/screens/shared/query-state";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
+import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
 import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import {
   FantasyFormError,
@@ -46,24 +47,26 @@ export function FantasySetupScreen() {
   const setup = useFantasySetup(league.id, tournament?.id);
   const canEdit = canManage && tournament?.status !== "completed" && tournament?.status !== "archived";
 
-  function refresh() {
+  const { refreshing, onRefresh } = usePullRefresh(async () => {
     if (!tournament || !session.user) return;
     const userId = session.user.id;
-    void client.invalidateQueries({ queryKey: fantasyKeys.setup(userId, tournament.id, league.id) });
-    void client.invalidateQueries({ queryKey: fantasyKeys.scoringRuns(userId, tournament.id, league.id) });
-  }
+    await Promise.all([
+      client.invalidateQueries({ queryKey: fantasyKeys.setup(userId, tournament.id, league.id) }),
+      client.invalidateQueries({ queryKey: fantasyKeys.scoringRuns(userId, tournament.id, league.id) }),
+    ]);
+  });
 
   return (
     <MatchCentreTabScroll
-      refreshing={setup.isRefetching}
-      onRefresh={tournament ? refresh : undefined}
+      refreshing={refreshing}
+      onRefresh={tournament ? onRefresh : undefined}
     >
       {(activeTournament) => (
         <>
           <PageHeader title="Fantasy setup" subtitle={activeTournament.name} wide={wide}
-            action={<ActionButton size="compact" variant="secondary" onPress={refresh}>Refresh</ActionButton>} />
+            action={<ActionButton size="compact" variant="secondary" disabled={refreshing} onPress={onRefresh}>Refresh</ActionButton>} />
           {!setup.data || setup.error ? (
-            <QueryState loading={!setup.data && setup.isFetching} error={setup.error}
+            <FantasyQueryState label="Loading fantasy setup" paused={!setup.data && setup.isPaused} loading={setup.isLoading} error={setup.error}
               empty="Fantasy setup is unavailable." retry={() => void setup.refetch()} />
           ) : null}
           {setup.data ? (
@@ -204,7 +207,7 @@ function ScoringQueue({ tournament, canDrain }: { tournament: Tournament; canDra
         </Text>
       ) : null}
       {runs.error || !data.length ? (
-        <QueryState loading={runs.isLoading} error={runs.error} empty="No scoring runs yet."
+        <FantasyQueryState label="Loading scoring runs" paused={!runs.data && runs.isPaused} loading={runs.isLoading} error={runs.error} empty="No scoring runs yet."
           retry={() => void runs.refetch()} />
       ) : null}
       {data.slice(0, limit).map((run) => (

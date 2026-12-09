@@ -109,7 +109,8 @@ export function useFantasyOverview(tournamentId?: string, enabled = true) {
   const userId = useFantasyAccount();
   return useQuery({
     queryKey: fantasyKeys.overview(userId, tournamentId),
-    queryFn: enabled && userId && tournamentId
+    enabled,
+    queryFn: userId && tournamentId
       ? ({ signal }) => fantasyApi.overview(tournamentId, signal)
       : skipToken,
     refetchInterval: enabled ? pendingInterval : false,
@@ -132,7 +133,8 @@ export function useFantasyEntry(tournamentId?: string, matchId?: string, enabled
   const userId = useFantasyAccount();
   return useQuery({
     queryKey: fantasyKeys.entry(userId, tournamentId, matchId),
-    queryFn: enabled && userId && tournamentId
+    enabled,
+    queryFn: userId && tournamentId
       ? ({ signal }) => fantasyApi.entry(tournamentId, matchId, signal)
       : skipToken,
     refetchInterval: ({ state }) => enabled && matchId && state.data && !state.data.isLocked ? pendingInterval : false,
@@ -155,7 +157,8 @@ export function useFantasyPoints(tournamentId?: string, enabled = true) {
   const userId = useFantasyAccount();
   const query = useQuery({
     queryKey: fantasyKeys.points(userId, tournamentId),
-    queryFn: enabled && userId && tournamentId
+    enabled,
+    queryFn: userId && tournamentId
       ? ({ signal }) => fantasyApi.points(tournamentId, signal)
       : skipToken,
     refetchInterval: ({ state }) => hasPendingPoints(state.data) ? pendingInterval : false,
@@ -171,7 +174,8 @@ export function useFantasyStandings(tournamentId?: string, enabled = true) {
   const query = useInfiniteQuery({
     queryKey: fantasyKeys.standings(userId, tournamentId),
     initialPageParam: 1,
-    queryFn: enabled && userId && tournamentId
+    enabled,
+    queryFn: userId && tournamentId
       ? ({ pageParam, signal }) => fantasyApi.standings(tournamentId, pageParam, signal)
       : skipToken,
     getNextPageParam: nextPage,
@@ -200,7 +204,8 @@ export function useFantasyGroupStandings(tournamentId?: string, groupId?: string
   const query = useInfiniteQuery({
     queryKey: fantasyKeys.groupStandings(userId, tournamentId, groupId),
     initialPageParam: 1,
-    queryFn: enabled && userId && tournamentId && groupId
+    enabled,
+    queryFn: userId && tournamentId && groupId
       ? ({ pageParam, signal }) => fantasyApi.groupStandings(tournamentId, groupId, pageParam, signal)
       : skipToken,
     getNextPageParam: nextPage,

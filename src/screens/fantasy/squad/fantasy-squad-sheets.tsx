@@ -9,7 +9,7 @@ import { useFantasyPool, useFantasyTransfers } from "@/features/fantasy/hooks";
 import type { CricketRole, FantasyPoolPlayer, FantasyPoolTeam } from "@/features/fantasy/types";
 import { cricketRoles } from "@/features/leagues/match-setup";
 import { AuthField } from "@/screens/auth/auth-field";
-import { QueryState } from "@/screens/shared/query-state";
+import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { Card, LeagueChips, dashboardStyles as shared } from "@/screens/shared/ui";
 
 type Filters = { search: string; teamId: string; role: CricketRole | "all" };
@@ -58,6 +58,8 @@ export function FantasyPoolPicker({
   );
   const searching = searchText !== debouncedSearch;
 
+  const filtered = Boolean(searchText || teamId !== "all" || role !== "all");
+
   return (
     <View style={styles.stack}>
       <AuthField control={form.control} name="search" label="Search players" placeholder="Start typing a name"
@@ -72,8 +74,11 @@ export function FantasyPoolPicker({
         <LeagueChips selected={field.value} onSelect={field.onChange} items={roles} />
       )} />
       {searching || pool.error || !deduped.size ? (
-        <QueryState loading={searching || pool.isLoading} error={pool.error}
-          empty="No eligible players match these filters." retry={() => void pool.refetch()} />
+        <FantasyQueryState label="Loading players" paused={!pool.data && pool.isPaused} loading={searching || pool.isLoading} error={pool.error}
+          empty={filtered ? "No players match these filters." : "No eligible players are available yet."} retry={() => void pool.refetch()} />
+      ) : null}
+      {!searching && filtered && pool.data && !pool.error && !deduped.size ? (
+        <ActionButton variant="secondary" onPress={() => form.reset()}>Clear filters</ActionButton>
       ) : null}
       {!searching ? Array.from(deduped.values(), (player) => {
         const picked = pickedIds.has(player.registrationId);
@@ -108,7 +113,7 @@ export function FantasyTransferHistory({ tournamentId, timezone }: { tournamentI
   return (
     <View style={styles.stack}>
       {query.error || !transfers.size ? (
-        <QueryState loading={query.isLoading} error={query.error} empty="You haven’t made any transfers."
+        <FantasyQueryState label="Loading transfer history" paused={!query.data && query.isPaused} loading={query.isLoading} error={query.error} empty="You haven’t made any transfers."
           retry={() => void query.refetch()} />
       ) : null}
       {Array.from(transfers.values(), (transfer) => (
