@@ -1,6 +1,6 @@
-import { useState } from "react";
 import { LeagueChips } from "@/screens/shared/ui";
 import { Image } from "expo-image";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { theme } from "@/constants/theme";
@@ -9,7 +9,12 @@ import type { SquadPick } from "@/features/fantasy/types";
 
 export type GroundPlayer = Pick<
   SquadPick,
-  "tournamentPlayerId" | "playerName" | "isStarting" | "isCaptain" | "isViceCaptain" | "slot"
+  | "tournamentPlayerId"
+  | "playerName"
+  | "isStarting"
+  | "isCaptain"
+  | "isViceCaptain"
+  | "slot"
 > & {
   role?: string;
   teamCode?: string;
@@ -26,7 +31,10 @@ const roles = [
 const kits = ["#F1CC73", "#8DD5FC", "#F3A39B", "#DBB8FB", "#94E2C2"];
 
 function kitColor(team: string) {
-  return kits[Array.from(team).reduce((sum, char) => sum + char.charCodeAt(0), 0) % kits.length];
+  return kits[
+    Array.from(team).reduce((sum, char) => sum + char.charCodeAt(0), 0) %
+      kits.length
+  ];
 }
 
 export function PlayerIdentity({
@@ -49,7 +57,9 @@ export function PlayerIdentity({
         style={{ width: 62, height: 60 }}
       />
       <View style={{ flex: 1 }}>
-        <Text style={styles.roleLabel}>{[role, team].filter(Boolean).join(" · ")}</Text>
+        <Text style={styles.roleLabel}>
+          {[role, team].filter(Boolean).join(" · ")}
+        </Text>
         <Text style={styles.title}>{name}</Text>
         {detail ? <Text style={styles.roleLabel}>{detail}</Text> : null}
       </View>
@@ -68,7 +78,9 @@ function PlayerTile({
   const color = kitColor(team);
   const badge = player.isCaptain ? "C" : player.isViceCaptain ? "VC" : "";
   const detail =
-    player.points === undefined ? (player.priceLabel ?? team) : formatPoints(player.points) + " pts";
+    player.points === undefined
+      ? (player.priceLabel ?? team)
+      : formatPoints(player.points) + " pts";
   return (
     <Pressable
       accessibilityRole="button"
@@ -76,7 +88,11 @@ function PlayerTile({
         player.playerName,
         player.role,
         team,
-        player.isCaptain ? "Captain" : player.isViceCaptain ? "Vice-captain" : "",
+        player.isCaptain
+          ? "Captain"
+          : player.isViceCaptain
+            ? "Vice-captain"
+            : "",
         detail,
       ]
         .filter(Boolean)
@@ -117,12 +133,18 @@ export function CricketGround({
     return (
       <View style={styles.row}>
         {group.map((p) => (
-          <PlayerTile key={p.tournamentPlayerId} player={p} onSelect={onSelect} />
+          <PlayerTile
+            key={p.tournamentPlayerId}
+            player={p}
+            onSelect={onSelect}
+          />
         ))}
       </View>
     );
   }
-  const other = starters.filter((p) => !roles.some(([role]) => role === p.role));
+  const other = starters.filter(
+    (p) => !roles.some(([role]) => role === p.role),
+  );
   return (
     <View style={{ gap: 8 }}>
       <LeagueChips
@@ -137,7 +159,9 @@ export function CricketGround({
         <View style={styles.bench}>
           {[starters, bench].map((group, index) => (
             <View key={index}>
-              <Text style={styles.title}>{index === 0 ? "Starting lineup" : "Substitutes"}</Text>
+              <Text style={styles.title}>
+                {index === 0 ? "Starting lineup" : "Substitutes"}
+              </Text>
               {group.map((p) => (
                 <Pressable
                   key={p.tournamentPlayerId}
@@ -159,7 +183,9 @@ export function CricketGround({
                       p.teamCode,
                       p.role,
                       p.priceLabel,
-                      p.points === undefined ? "" : formatPoints(p.points) + " pts",
+                      p.points === undefined
+                        ? ""
+                        : formatPoints(p.points) + " pts",
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -195,7 +221,11 @@ export function CricketGround({
             <Text accessibilityRole="header" style={styles.title}>
               Substitutes
             </Text>
-            {bench.length ? tiles(bench) : <Text style={styles.detail}>No substitutes in this squad.</Text>}
+            {bench.length ? (
+              tiles(bench)
+            ) : (
+              <Text style={styles.detail}>No substitutes in this squad.</Text>
+            )}
           </View>
         </View>
       )}
@@ -215,7 +245,12 @@ const styles = StyleSheet.create({
   },
   roleLabel: { color: colors.textMuted, fontFamily: fonts.label },
   board: { borderRadius: 19, overflow: "hidden", backgroundColor: colors.deep },
-  grass: { padding: 10, gap: 8, backgroundColor: "#205F48", overflow: "hidden" },
+  grass: {
+    padding: 10,
+    gap: 8,
+    backgroundColor: "#205F48",
+    overflow: "hidden",
+  },
   boundary: {
     position: "absolute",
     top: "4%",
@@ -248,12 +283,33 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textTransform: "uppercase",
   },
-  row: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap", rowGap: 6 },
-  tile: { width: "25%", minHeight: 55, alignItems: "center", paddingHorizontal: 2, paddingTop: 4 },
+  row: {
+    flexDirection: "row",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    rowGap: 6,
+  },
+  tile: {
+    width: "25%",
+    minHeight: 55,
+    alignItems: "center",
+    paddingHorizontal: 2,
+    paddingTop: 4,
+  },
   pressed: { opacity: 0.7 },
-  kit: { alignItems: "center", justifyContent: "center", width: 45, height: 36 },
+  kit: {
+    alignItems: "center",
+    justifyContent: "center",
+    width: 45,
+    height: 36,
+  },
   image: { width: 42, height: 36 },
-  kitMark: { position: "absolute", color: colors.ink, fontFamily: fonts.display, fontSize: 12 },
+  kitMark: {
+    position: "absolute",
+    color: colors.ink,
+    fontFamily: fonts.display,
+    fontSize: 12,
+  },
   badge: {
     position: "absolute",
     right: -7,
@@ -274,6 +330,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderRadius: 3,
   },
-  detail: { color: "#D9EAD7", fontSize: 12, fontFamily: fonts.body, textAlign: "center" },
-  bench: { padding: 12, gap: 8, borderTopWidth: 2, borderTopColor: colors.accentMuted },
+  detail: {
+    color: "#D9EAD7",
+    fontSize: 12,
+    fontFamily: fonts.body,
+    textAlign: "center",
+  },
+  bench: {
+    padding: 12,
+    gap: 8,
+    borderTopWidth: 2,
+    borderTopColor: colors.accentMuted,
+  },
 });

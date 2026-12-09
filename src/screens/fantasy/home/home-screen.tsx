@@ -237,7 +237,7 @@ function TournamentFantasy({
             onRefresh={() => points.refetch()}
             onMatch={(matchId) => {
               setSheet(null);
-              router.push({
+              router.navigate({
                 pathname: "/pick-team",
                 params: { tournamentId, matchId },
               });
@@ -374,7 +374,7 @@ function TournamentSummary({
             style={styles.stat}
             onPress={() => {
               if (latest)
-                router.push({
+                router.navigate({
                   pathname: "/pick-team",
                   params: {
                     tournamentId: overview.tournamentId,
@@ -412,7 +412,7 @@ function TournamentSummary({
           <ActionButton
             icon={<Shirt size={19} color={theme.colors.ink} />}
             onPress={() =>
-              router.push({
+              router.navigate({
                 pathname: "/pick-team",
                 params: { tournamentId: overview.tournamentId },
               })
@@ -424,7 +424,7 @@ function TournamentSummary({
             variant="secondary"
             icon={<ArrowLeftRight size={19} color={theme.colors.accent} />}
             onPress={() =>
-              router.push({
+              router.navigate({
                 pathname: "/transfers",
                 params: { tournamentId: overview.tournamentId },
               })
@@ -436,7 +436,7 @@ function TournamentSummary({
       ) : overview && fixture ? (
         <ActionButton
           onPress={() =>
-            router.push({
+            router.navigate({
               pathname: "/squad",
               params: { tournamentId: overview.tournamentId },
             })

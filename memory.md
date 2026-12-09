@@ -332,3 +332,5 @@ The participant API uses one current squad and transfer allowance per tournament
 The folder refactor accidentally made the browser’s in-memory session adapter the default on Android and iOS. The restored `session-storage.native.ts` uses SecureStore with the original credential key and API base URL check. Native sessions can now restore after an Expo reload. The web adapter keeps credentials in memory.
 
 Fantasy Home keeps its summary and quick actions visible while loading. Rank, total points, and latest match points pulse independently and crossfade into their values, including when Reduce Motion is enabled. Cached values stay visible during refresh.
+
+My Team renders players from the selected fixture’s saved lineup so roles, kits, and bench positions are available on the first pitch render. Match points are joined by tournament player ID. The header waits for the first schedule page, with match-number fallback for fixtures outside that page.
