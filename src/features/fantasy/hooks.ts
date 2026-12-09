@@ -25,15 +25,19 @@ import type {
   ScoringDrainResult,
 } from "./types";
 
-const pendingInterval = 15_000;
+const pendingInterval = 75_000;
 
 function nextPage(last: Page<unknown>) {
   return last.data.length === last.pageSize ? last.page + 1 : undefined;
 }
 
-function hasPendingPoints(data?: { pointsPending: boolean; matches?: FantasyEntryPoints["matches"] }) {
+function hasPendingPoints(data?: {
+  pointsPending: boolean;
+  matches?: FantasyEntryPoints["matches"];
+}) {
   return Boolean(
-    data?.pointsPending || data?.matches?.some((match) => match.recalculationPending),
+    data?.pointsPending ||
+    data?.matches?.some((match) => match.recalculationPending),
   );
 }
 
@@ -53,7 +57,11 @@ function useScoringRefresh(
   updatedAt: number,
 ) {
   const client = useQueryClient();
-  const previous = useRef<{ userId: string; tournamentId: string; pending: boolean } | null>(null);
+  const previous = useRef<{
+    userId: string;
+    tournamentId: string;
+    pending: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (!userId || !tournamentId || pending === undefined) {
@@ -62,16 +70,22 @@ function useScoringRefresh(
     }
     const prior = previous.current;
     previous.current = { userId, tournamentId, pending };
-    const wasPending = prior?.userId === userId && prior.tournamentId === tournamentId && prior.pending;
+    const wasPending =
+      prior?.userId === userId &&
+      prior.tournamentId === tournamentId &&
+      prior.pending;
     if (wasPending === pending) return;
 
     // Refresh older sibling views when scoring begins or finishes. Each active
     // view polls its own data between transitions.
     for (const queryKey of scoringKeys(userId, tournamentId)) {
-      void client.invalidateQueries({
-        queryKey,
-        predicate: (query) => query.state.dataUpdatedAt < updatedAt,
-      }, { cancelRefetch: false });
+      void client.invalidateQueries(
+        {
+          queryKey,
+          predicate: (query) => query.state.dataUpdatedAt < updatedAt,
+        },
+        { cancelRefetch: false },
+      );
     }
   }, [client, pending, tournamentId, updatedAt, userId]);
 }
@@ -85,21 +99,29 @@ export function useFantasySetup(leagueId?: string, tournamentId?: string) {
   const userId = useFantasyAccount();
   return useQuery({
     queryKey: fantasyKeys.setup(userId, tournamentId, leagueId),
-    queryFn: userId && leagueId && tournamentId
-      ? ({ signal }) => fantasyApi.setup(leagueId, tournamentId, signal)
-      : skipToken,
+    queryFn:
+      userId && leagueId && tournamentId
+        ? ({ signal }) => fantasyApi.setup(leagueId, tournamentId, signal)
+        : skipToken,
   });
 }
 
-export function useFantasyScoringRuns(leagueId?: string, tournamentId?: string, enabled = true) {
+export function useFantasyScoringRuns(
+  leagueId?: string,
+  tournamentId?: string,
+  enabled = true,
+) {
   const userId = useFantasyAccount();
   return useQuery({
     queryKey: fantasyKeys.scoringRuns(userId, tournamentId, leagueId),
-    queryFn: enabled && userId && leagueId && tournamentId
-      ? ({ signal }) => fantasyApi.scoringRuns(leagueId, tournamentId, signal)
-      : skipToken,
+    queryFn:
+      enabled && userId && leagueId && tournamentId
+        ? ({ signal }) => fantasyApi.scoringRuns(leagueId, tournamentId, signal)
+        : skipToken,
     refetchInterval: ({ state }) =>
-      state.data?.data.some((run) => run.status === "pending" || run.status === "running")
+      state.data?.data.some(
+        (run) => run.status === "pending" || run.status === "running",
+      )
         ? pendingInterval
         : false,
   });
@@ -110,34 +132,49 @@ export function useFantasyOverview(tournamentId?: string, enabled = true) {
   return useQuery({
     queryKey: fantasyKeys.overview(userId, tournamentId),
     enabled,
-    queryFn: userId && tournamentId
-      ? ({ signal }) => fantasyApi.overview(tournamentId, signal)
-      : skipToken,
+    queryFn:
+      userId && tournamentId
+        ? ({ signal }) => fantasyApi.overview(tournamentId, signal)
+        : skipToken,
     refetchInterval: enabled ? pendingInterval : false,
   });
 }
 
-export function useFantasyPool(tournamentId?: string, filters: FantasyPoolFilters = {}, enabled = true) {
+export function useFantasyPool(
+  tournamentId?: string,
+  filters: FantasyPoolFilters = {},
+  enabled = true,
+) {
   const userId = useFantasyAccount();
   return useInfiniteQuery({
     queryKey: fantasyKeys.pool(userId, tournamentId, filters),
     initialPageParam: 1,
-    queryFn: enabled && userId && tournamentId
-      ? ({ pageParam, signal }) => fantasyApi.pool(tournamentId, pageParam, filters, signal)
-      : skipToken,
+    queryFn:
+      enabled && userId && tournamentId
+        ? ({ pageParam, signal }) =>
+            fantasyApi.pool(tournamentId, pageParam, filters, signal)
+        : skipToken,
     getNextPageParam: nextPage,
   });
 }
 
-export function useFantasyEntry(tournamentId?: string, matchId?: string, enabled = true) {
+export function useFantasyEntry(
+  tournamentId?: string,
+  matchId?: string,
+  enabled = true,
+) {
   const userId = useFantasyAccount();
   return useQuery({
     queryKey: fantasyKeys.entry(userId, tournamentId, matchId),
     enabled,
-    queryFn: userId && tournamentId
-      ? ({ signal }) => fantasyApi.entry(tournamentId, matchId, signal)
-      : skipToken,
-    refetchInterval: ({ state }) => enabled && matchId && state.data && !state.data.isLocked ? pendingInterval : false,
+    queryFn:
+      userId && tournamentId
+        ? ({ signal }) => fantasyApi.entry(tournamentId, matchId, signal)
+        : skipToken,
+    refetchInterval: ({ state }) =>
+      enabled && matchId && state.data && !state.data.isLocked
+        ? pendingInterval
+        : false,
   });
 }
 
@@ -146,9 +183,11 @@ export function useFantasyTransfers(tournamentId?: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: fantasyKeys.transfers(userId, tournamentId),
     initialPageParam: 1,
-    queryFn: enabled && userId && tournamentId
-      ? ({ pageParam, signal }) => fantasyApi.transfers(tournamentId, pageParam, signal)
-      : skipToken,
+    queryFn:
+      enabled && userId && tournamentId
+        ? ({ pageParam, signal }) =>
+            fantasyApi.transfers(tournamentId, pageParam, signal)
+        : skipToken,
     getNextPageParam: nextPage,
   });
 }
@@ -158,13 +197,18 @@ export function useFantasyPoints(tournamentId?: string, enabled = true) {
   const query = useQuery({
     queryKey: fantasyKeys.points(userId, tournamentId),
     enabled,
-    queryFn: userId && tournamentId
-      ? ({ signal }) => fantasyApi.points(tournamentId, signal)
-      : skipToken,
-    refetchInterval: ({ state }) => hasPendingPoints(state.data) ? pendingInterval : false,
+    queryFn:
+      userId && tournamentId
+        ? ({ signal }) => fantasyApi.points(tournamentId, signal)
+        : skipToken,
+    refetchInterval: ({ state }) =>
+      hasPendingPoints(state.data) ? pendingInterval : false,
   });
   useScoringRefresh(
-    userId, tournamentId, enabled && query.data ? hasPendingPoints(query.data) : undefined, query.dataUpdatedAt,
+    userId,
+    tournamentId,
+    enabled && query.data ? hasPendingPoints(query.data) : undefined,
+    query.dataUpdatedAt,
   );
   return query;
 }
@@ -175,14 +219,20 @@ export function useFantasyStandings(tournamentId?: string, enabled = true) {
     queryKey: fantasyKeys.standings(userId, tournamentId),
     initialPageParam: 1,
     enabled,
-    queryFn: userId && tournamentId
-      ? ({ pageParam, signal }) => fantasyApi.standings(tournamentId, pageParam, signal)
-      : skipToken,
+    queryFn:
+      userId && tournamentId
+        ? ({ pageParam, signal }) =>
+            fantasyApi.standings(tournamentId, pageParam, signal)
+        : skipToken,
     getNextPageParam: nextPage,
-    refetchInterval: ({ state }) => hasPendingPoints(state.data?.pages[0]) ? pendingInterval : false,
+    refetchInterval: ({ state }) =>
+      hasPendingPoints(state.data?.pages[0]) ? pendingInterval : false,
   });
   useScoringRefresh(
-    userId, tournamentId, enabled ? query.data?.pages[0]?.pointsPending : undefined, query.dataUpdatedAt,
+    userId,
+    tournamentId,
+    enabled ? query.data?.pages[0]?.pointsPending : undefined,
+    query.dataUpdatedAt,
   );
   return query;
 }
@@ -192,38 +242,55 @@ export function useFantasyGroups(tournamentId?: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: fantasyKeys.groups(userId, tournamentId),
     initialPageParam: 1,
-    queryFn: enabled && userId && tournamentId
-      ? ({ pageParam, signal }) => fantasyApi.groups(tournamentId, pageParam, signal)
-      : skipToken,
+    queryFn:
+      enabled && userId && tournamentId
+        ? ({ pageParam, signal }) =>
+            fantasyApi.groups(tournamentId, pageParam, signal)
+        : skipToken,
     getNextPageParam: nextPage,
   });
 }
 
-export function useFantasyGroupStandings(tournamentId?: string, groupId?: string, enabled = true) {
+export function useFantasyGroupStandings(
+  tournamentId?: string,
+  groupId?: string,
+  enabled = true,
+) {
   const userId = useFantasyAccount();
   const query = useInfiniteQuery({
     queryKey: fantasyKeys.groupStandings(userId, tournamentId, groupId),
     initialPageParam: 1,
     enabled,
-    queryFn: userId && tournamentId && groupId
-      ? ({ pageParam, signal }) => fantasyApi.groupStandings(tournamentId, groupId, pageParam, signal)
-      : skipToken,
+    queryFn:
+      userId && tournamentId && groupId
+        ? ({ pageParam, signal }) =>
+            fantasyApi.groupStandings(tournamentId, groupId, pageParam, signal)
+        : skipToken,
     getNextPageParam: nextPage,
-    refetchInterval: ({ state }) => hasPendingPoints(state.data?.pages[0]) ? pendingInterval : false,
+    refetchInterval: ({ state }) =>
+      hasPendingPoints(state.data?.pages[0]) ? pendingInterval : false,
   });
   useScoringRefresh(
-    userId, tournamentId, enabled ? query.data?.pages[0]?.pointsPending : undefined, query.dataUpdatedAt,
+    userId,
+    tournamentId,
+    enabled ? query.data?.pages[0]?.pointsPending : undefined,
+    query.dataUpdatedAt,
   );
   return query;
 }
 
-export function useFantasyInvitations(tournamentId?: string, groupId?: string, enabled = true) {
+export function useFantasyInvitations(
+  tournamentId?: string,
+  groupId?: string,
+  enabled = true,
+) {
   const userId = useFantasyAccount();
   return useQuery({
     queryKey: fantasyKeys.groupInvitations(userId, tournamentId, groupId),
-    queryFn: enabled && userId && tournamentId && groupId
-      ? ({ signal }) => fantasyApi.invitations(tournamentId, groupId, signal)
-      : skipToken,
+    queryFn:
+      enabled && userId && tournamentId && groupId
+        ? ({ signal }) => fantasyApi.invitations(tournamentId, groupId, signal)
+        : skipToken,
   });
 }
 
@@ -250,13 +317,19 @@ function useFantasyMutation<Input, Result>(
     },
     onSuccess: async (result) => {
       if (!isCurrentAccount(userId)) return;
-      await Promise.all(affectedKeys(userId, result).map((queryKey) =>
-        client.invalidateQueries({ queryKey }),
-      ));
+      await Promise.all(
+        affectedKeys(userId, result).map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      );
     },
     onError: async (error) => {
       if (conflictKeys && isConflict(error) && isCurrentAccount(userId)) {
-        await Promise.all(conflictKeys(userId).map((queryKey) => client.invalidateQueries({ queryKey })));
+        await Promise.all(
+          conflictKeys(userId).map((queryKey) =>
+            client.invalidateQueries({ queryKey }),
+          ),
+        );
       }
     },
   });
@@ -280,19 +353,37 @@ function useSetupMutation<Input, Result>(
 }
 
 export function useSaveFantasyRules(leagueId: string, tournamentId: string) {
-  return useSetupMutation("rules", leagueId, tournamentId, (input: FantasyRulesInput) =>
-    fantasyApi.saveRules(leagueId, tournamentId, input),
+  return useSetupMutation(
+    "rules",
+    leagueId,
+    tournamentId,
+    (input: FantasyRulesInput) =>
+      fantasyApi.saveRules(leagueId, tournamentId, input),
   );
 }
 
-export function useUpdateFantasyPlayers(leagueId: string, tournamentId: string) {
+export function useUpdateFantasyPlayers(
+  leagueId: string,
+  tournamentId: string,
+) {
   return useSetupMutation(
-    "players", leagueId, tournamentId,
-    (players: FantasyPlayerPricingItem[]) => fantasyApi.updatePlayers(leagueId, tournamentId, players),
+    "players",
+    leagueId,
+    tournamentId,
+    (players: FantasyPlayerPricingItem[]) =>
+      fantasyApi.updatePlayers(leagueId, tournamentId, players),
     (userId) => [
       fantasyKeys.poolAll(userId, tournamentId),
-      ["match-setup", userId, `/leagues/${leagueId}/tournaments/${tournamentId}/players`],
-      ["match-setup", userId, `/leagues/${leagueId}/tournaments/${tournamentId}/players/count`],
+      [
+        "match-setup",
+        userId,
+        `/leagues/${leagueId}/tournaments/${tournamentId}/players`,
+      ],
+      [
+        "match-setup",
+        userId,
+        `/leagues/${leagueId}/tournaments/${tournamentId}/players/count`,
+      ],
     ],
   );
 }
@@ -305,7 +396,10 @@ export function usePublishFantasy(leagueId: string, tournamentId: string) {
   );
 }
 
-export function useDrainFantasyScoringRuns(leagueId: string, tournamentId: string) {
+export function useDrainFantasyScoringRuns(
+  leagueId: string,
+  tournamentId: string,
+) {
   return useFantasyMutation<void, ScoringDrainResult>(
     [tournamentId, leagueId, "drain-scoring"],
     () => fantasyApi.drainScoringRuns(leagueId, tournamentId),
@@ -325,7 +419,10 @@ export function useSaveFantasySquad(tournamentId: string) {
       fantasyKeys.groups(userId, tournamentId),
       fantasyKeys.groupStandingsAll(userId, tournamentId),
     ],
-    (userId) => [fantasyKeys.entryAll(userId, tournamentId), fantasyKeys.overview(userId, tournamentId)],
+    (userId) => [
+      fantasyKeys.entryAll(userId, tournamentId),
+      fantasyKeys.overview(userId, tournamentId),
+    ],
   );
 }
 
@@ -340,18 +437,26 @@ export function useCreateFantasyGroup(tournamentId: string) {
   );
 }
 
-export function useCreateFantasyInvitation(tournamentId: string, groupId: string) {
+export function useCreateFantasyInvitation(
+  tournamentId: string,
+  groupId: string,
+) {
   return useFantasyMutation(
     [tournamentId, groupId, "create-invitation"],
-    (input: FantasyInvitationInput) => fantasyApi.createInvitation(tournamentId, groupId, input),
+    (input: FantasyInvitationInput) =>
+      fantasyApi.createInvitation(tournamentId, groupId, input),
     (userId) => [fantasyKeys.groupInvitations(userId, tournamentId, groupId)],
   );
 }
 
-export function useRevokeFantasyInvitation(tournamentId: string, groupId: string) {
+export function useRevokeFantasyInvitation(
+  tournamentId: string,
+  groupId: string,
+) {
   return useFantasyMutation(
     [tournamentId, groupId, "revoke-invitation"],
-    (invitationId: string) => fantasyApi.revokeInvitation(tournamentId, groupId, invitationId),
+    (invitationId: string) =>
+      fantasyApi.revokeInvitation(tournamentId, groupId, invitationId),
     (userId) => [fantasyKeys.groupInvitations(userId, tournamentId, groupId)],
   );
 }
