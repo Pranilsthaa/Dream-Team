@@ -330,3 +330,5 @@ The participant API uses one current squad and transfer allowance per tournament
 ## Native sign-in persistence
 
 The folder refactor accidentally made the browser’s in-memory session adapter the default on Android and iOS. The restored `session-storage.native.ts` uses SecureStore with the original credential key and API base URL check. Native sessions can now restore after an Expo reload. The web adapter keeps credentials in memory.
+
+Fantasy Home keeps its summary and quick actions visible while loading. Rank, total points, and latest match points pulse independently and crossfade into their values, including when Reduce Motion is enabled. Cached values stay visible during refresh.
