@@ -5,12 +5,12 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
 import { formatMoney } from "@/features/fantasy/format";
-import { useFantasyPool, useFantasyTransfers } from "@/features/fantasy/hooks";
+import { useFantasyPool } from "@/features/fantasy/hooks";
 import type { CricketRole, FantasyPoolPlayer, FantasyPoolTeam } from "@/features/fantasy/types";
 import { cricketRoles } from "@/features/leagues/match-setup";
 import { AuthField } from "@/screens/auth/auth-field";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
-import { Card, LeagueChips, dashboardStyles as shared } from "@/screens/shared/ui";
+import { LeagueChips, dashboardStyles as shared } from "@/screens/shared/ui";
 
 type Filters = { search: string; teamId: string; role: CricketRole | "all" };
 
@@ -99,36 +99,6 @@ export function FantasyPoolPicker({
       {!searching && pool.hasNextPage ? (
         <ActionButton variant="secondary" loading={pool.isFetchingNextPage}
           onPress={() => void pool.fetchNextPage()}>More players</ActionButton>
-      ) : null}
-    </View>
-  );
-}
-
-export function FantasyTransferHistory({ tournamentId, timezone }: { tournamentId: string; timezone: string }) {
-  const query = useFantasyTransfers(tournamentId);
-  const transfers = new Map(
-    query.data?.pages.flatMap(({ data }) => data.map((item) => [item.id, item] as const)),
-  );
-  const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
-  return (
-    <View style={styles.stack}>
-      {query.error || !transfers.size ? (
-        <FantasyQueryState label="Loading transfer history" paused={!query.data && query.isPaused} loading={query.isLoading} error={query.error} empty="You haven’t made any transfers."
-          retry={() => void query.refetch()} />
-      ) : null}
-      {Array.from(transfers.values(), (transfer) => (
-        <Card key={transfer.id} style={styles.stack}>
-          <Text style={shared.body}>{transfer.matchNumber == null ? "" : `Match ${transfer.matchNumber} · `}{date.format(new Date(transfer.createdAt))}</Text>
-          <Text style={shared.cardTitle}>{transfer.incomingPlayerName} in</Text>
-          <Text style={shared.body}>{transfer.outgoingPlayerName} out</Text>
-          {transfer.purchasePrice !== null || transfer.salePrice !== null ? (
-            <Text style={shared.body}>Bought {formatMoney(transfer.purchasePrice)} · Sold {formatMoney(transfer.salePrice)}</Text>
-          ) : null}
-        </Card>
-      ))}
-      {query.hasNextPage ? (
-        <ActionButton variant="secondary" loading={query.isFetchingNextPage}
-          onPress={() => void query.fetchNextPage()}>More transfers</ActionButton>
       ) : null}
     </View>
   );

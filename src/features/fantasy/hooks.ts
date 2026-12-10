@@ -162,6 +162,7 @@ export function useFantasyEntry(
   tournamentId?: string,
   matchId?: string,
   enabled = true,
+  { keepPrevious = false } = {},
 ) {
   const userId = useFantasyAccount();
   return useQuery({
@@ -171,6 +172,14 @@ export function useFantasyEntry(
       userId && tournamentId
         ? ({ signal }) => fantasyApi.entry(tournamentId, matchId, signal)
         : skipToken,
+    placeholderData: keepPrevious
+      ? (previous, query) => {
+          const [, previousUser, previousTournament] = query?.queryKey ?? [];
+          return userId && previousUser === userId && previousTournament === tournamentId
+            ? previous
+            : undefined;
+        }
+      : undefined,
     refetchInterval: ({ state }) =>
       enabled && matchId && state.data && !state.data.isLocked
         ? pendingInterval

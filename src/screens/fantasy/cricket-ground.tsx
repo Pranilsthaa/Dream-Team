@@ -21,6 +21,7 @@ export type GroundPlayer = Pick<
   teamCode?: string;
   points?: string;
   priceLabel?: string;
+  opponent?: string | null;
 };
 
 const roles = [
@@ -67,17 +68,21 @@ function PlayerTile({
   player,
   onSelect,
   fiveAcross,
+  showPrice,
 }: {
   player: GroundPlayer;
   onSelect: (player: GroundPlayer) => void;
   fiveAcross: boolean;
+  showPrice: boolean;
 }) {
   const team = player.teamCode ?? "";
   const color = kitColor(team);
   const badge = player.isCaptain ? "C" : player.isViceCaptain ? "VC" : "";
   const detail =
     player.points === undefined
-      ? (player.priceLabel ?? team)
+      ? player.opponent === undefined
+        ? (showPrice ? team : player.priceLabel ?? team)
+        : player.opponent ? `vs ${player.opponent}` : "—"
       : formatPoints(player.points) + " pts";
   return (
     <Pressable
@@ -91,6 +96,7 @@ function PlayerTile({
           : player.isViceCaptain
             ? "Vice-captain"
             : "",
+        showPrice ? player.priceLabel : undefined,
         detail,
       ]
         .filter(Boolean)
@@ -99,6 +105,9 @@ function PlayerTile({
       style={({ pressed }) => [styles.tile, fiveAcross && styles.fiveAcross, pressed && styles.pressed]}
     >
       <View style={styles.playerCard}>
+        {showPrice && player.priceLabel ? (
+          <Text numberOfLines={1} style={styles.kitPrice}>{player.priceLabel}</Text>
+        ) : null}
         <View style={styles.kit}>
           <CricketKit color={color} size={42} />
           {team ? <Text style={styles.kitMark}>{team}</Text> : null}
@@ -118,9 +127,13 @@ function PlayerTile({
 export function CricketGround({
   players,
   onSelect,
+  showPrice = false,
+  squadView = false,
 }: {
   players: GroundPlayer[];
   onSelect: (player: GroundPlayer) => void;
+  showPrice?: boolean;
+  squadView?: boolean;
 }) {
   const [view, setView] = useState<"Pitch" | "List">("Pitch");
   const sorted = [...players].sort((a, b) => a.slot - b.slot);
@@ -131,16 +144,18 @@ export function CricketGround({
       <View style={styles.row}>
         {group.map((p) => (
           <PlayerTile
-            key={p.tournamentPlayerId}
+            key={p.slot}
             player={p}
             onSelect={onSelect}
             fiveAcross={group.length >= 5}
+            showPrice={showPrice}
           />
         ))}
       </View>
     );
   }
-  const other = starters.filter(
+  const fieldPlayers = squadView ? sorted : starters;
+  const other = fieldPlayers.filter(
     (p) => !roles.some(([role]) => role === p.role),
   );
   return (
@@ -162,14 +177,14 @@ export function CricketGround({
       </View>
       {view === "List" ? (
         <View style={styles.bench}>
-          {[starters, bench].map((group, index) => (
+          {(squadView ? [sorted] : [starters, bench]).map((group, index) => (
             <View key={index}>
               <Text style={styles.title}>
-                {index === 0 ? "Starting lineup" : "Substitutes"}
+                {squadView ? "Squad" : index === 0 ? "Starting lineup" : "Substitutes"}
               </Text>
               {group.map((p) => (
                 <Pressable
-                  key={p.tournamentPlayerId}
+                  key={p.slot}
                   accessibilityRole="button"
                   onPress={() => onSelect(p)}
                   style={{
@@ -188,6 +203,7 @@ export function CricketGround({
                       p.teamCode,
                       p.role,
                       p.priceLabel,
+                      p.opponent ? `vs ${p.opponent}` : undefined,
                       p.points === undefined
                         ? ""
                         : formatPoints(p.points) + " pts",
@@ -203,8 +219,9 @@ export function CricketGround({
       ) : (
         <PitchBoard
           startingSize={starters.length}
+          title={squadView ? "Squad" : undefined}
           bench={
-            bench.length ? (
+            squadView ? undefined : bench.length ? (
               tiles(bench)
             ) : (
               <Text style={styles.detail}>No substitutes in this squad.</Text>
@@ -212,7 +229,7 @@ export function CricketGround({
           }
         >
           {roles.map(([role, label]) => {
-            const group = starters.filter((p) => p.role === role);
+            const group = fieldPlayers.filter((p) => p.role === role);
             return group.length ? (
               <View key={role}>
                 <Text style={styles.role}>{label}</Text>
@@ -230,11 +247,13 @@ export function CricketGround({
 function PitchBoard({
   startingSize,
   children,
+  title,
   bench,
 }: {
   startingSize: number;
   children: ReactNode;
-  bench: ReactNode;
+  title?: string;
+  bench?: ReactNode;
 }) {
   return (
     <View style={styles.board}>
@@ -243,16 +262,16 @@ function PitchBoard({
           <CricketOutfield />
         </View>
         <Text accessibilityRole="header" style={styles.title}>
-          {startingSize === 11 ? "Playing XI" : "Starting lineup"}
+          {title ?? (startingSize === 11 ? "Playing XI" : "Starting lineup")}
         </Text>
         {children}
       </View>
-      <View style={styles.bench}>
-        <Text accessibilityRole="header" style={styles.title}>
-          Substitutes
-        </Text>
-        {bench}
-      </View>
+      {bench ? (
+        <View style={styles.bench}>
+          <Text accessibilityRole="header" style={styles.title}>Substitutes</Text>
+          {bench}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -398,6 +417,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     height: 43,
     backgroundColor: "#174E38",
+  },
+  kitPrice: {
+    color: colors.text,
+    fontFamily: fonts.label,
+    fontSize: 12,
+    textAlign: "center",
   },
   kitMark: {
     position: "absolute",

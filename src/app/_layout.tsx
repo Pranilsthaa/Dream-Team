@@ -76,7 +76,8 @@ function AuthNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={session.status === "signed-in"} redirectTo="/">
         <Stack.Screen name="(main)" />
-        <Stack.Screen name="pick-team" options={{ ...secondaryHeader, title: "My team" }} />
+        <Stack.Screen name="match-points" options={{ ...secondaryHeader, title: "Points" }} />
+        <Stack.Screen name="pick-team" options={{ ...secondaryHeader, title: "Pick Team" }} />
         <Stack.Screen name="transfers" options={{ ...secondaryHeader, title: "Transfers" }} />
         <Stack.Screen
           name="squad"

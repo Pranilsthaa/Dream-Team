@@ -1,1 +1,5 @@
-export { SquadScreen as default } from "@/screens/fantasy/squad/squad-screen";
+import { SquadScreen } from "@/screens/fantasy/squad/squad-screen";
+
+export default function Transfers() {
+  return <SquadScreen transfers />;
+}

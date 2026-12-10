@@ -35,15 +35,12 @@ import {
   dashboardStyles as shared,
 } from "@/screens/shared/ui";
 import { ArrowLeftRight, Shield, Shirt } from "lucide-react-native";
-import { FantasyPointsBreakdown } from "./fantasy-points-breakdown";
 
 const actions: { label: string; icon: IconName }[] = [
   { label: "Create group", icon: "plus" },
   { label: "Join with code", icon: "link" },
   { label: "Fixtures", icon: "matches" },
 ];
-
-type Sheet = "points" | "rules";
 
 export function HomeScreen() {
   const { tournament, query } = useSpectatorTournament();
@@ -114,7 +111,7 @@ function TournamentFantasy({
     tournamentId,
     focused && Boolean(overview?.hasEntry),
   );
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [showRules, setShowRules] = useState(false);
   const myStanding = standings.data?.pages[0]?.myStanding;
   const pointsPending =
     standings.data?.pages[0]?.pointsPending || points.data?.pointsPending;
@@ -180,7 +177,6 @@ function TournamentFantasy({
                       : undefined
                 }
                 latest={points.data?.matches.at(-1)}
-                onPoints={() => setSheet("points")}
               />
             ) : null}
             <QuickActions />
@@ -188,7 +184,7 @@ function TournamentFantasy({
               <>
                 <SectionHeading
                   action="How points work"
-                  onPress={() => setSheet("rules")}
+                  onPress={() => setShowRules(true)}
                 >
                   Scoring rules
                 </SectionHeading>
@@ -223,30 +219,11 @@ function TournamentFantasy({
         )}
       </ScrollView>
       <BottomSheet
-        open={Boolean(overview && sheet)}
-        onClose={() => setSheet(null)}
-        title={sheet === "points" ? "Points breakdown" : "How points work"}
+        open={Boolean(overview && showRules)}
+        onClose={() => setShowRules(false)}
+        title="How points work"
       >
-        {sheet === "points" && overview?.hasEntry ? (
-          <FantasyPointsBreakdown
-            points={points.data}
-            rules={overview.ruleSet.scoringRules}
-            paused={!points.data && points.isPaused}
-            loading={points.isLoading}
-            error={points.error}
-            onRefresh={() => points.refetch()}
-            onMatch={(matchId) => {
-              setSheet(null);
-              router.navigate({
-                pathname: "/pick-team",
-                params: { tournamentId, matchId },
-              });
-            }}
-          />
-        ) : null}
-        {sheet === "rules" && overview ? (
-          <PublishedRules rules={overview.ruleSet} />
-        ) : null}
+        {overview ? <PublishedRules rules={overview.ruleSet} /> : null}
       </BottomSheet>
     </View>
   );
@@ -289,7 +266,6 @@ function TournamentSummary({
   points,
   pending,
   latest,
-  onPoints,
   rankLoading = false,
   pointsLoading = false,
 }: {
@@ -302,7 +278,6 @@ function TournamentSummary({
   points?: string;
   pending?: string;
   latest?: { matchId: string; matchNumber: number; points: string };
-  onPoints?: () => void;
 }) {
   const fixture = overview?.editableFixture;
   const date = fixture
@@ -348,10 +323,15 @@ function TournamentSummary({
             accessibilityRole="button"
             accessibilityLabel={
               pointsLoading && points == null
-                ? "View points breakdown, loading total points"
-                : `View total points breakdown, ${formatPoints(points, 4)} points`
+                ? "View match points, loading total points"
+                : `View match points, ${formatPoints(points, 4)} points`
             }
-            onPress={onPoints}
+            onPress={() =>
+              router.navigate({
+                pathname: "/match-points",
+                params: { tournamentId: overview.tournamentId, matchId: latest?.matchId },
+              })
+            }
             style={styles.score}
           >
             <MetricNumber
@@ -375,7 +355,7 @@ function TournamentSummary({
             onPress={() => {
               if (latest)
                 router.navigate({
-                  pathname: "/pick-team",
+                  pathname: "/match-points",
                   params: {
                     tournamentId: overview.tournamentId,
                     matchId: latest.matchId,
@@ -418,7 +398,7 @@ function TournamentSummary({
               })
             }
           >
-            {fixture ? "Pick team" : "View team"}
+            Pick Team
           </ActionButton>
           <ActionButton
             variant="secondary"

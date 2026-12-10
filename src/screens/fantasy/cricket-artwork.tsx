@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { memo, useId } from "react";
 import Svg, {
   Defs,
   LinearGradient,
@@ -33,7 +33,7 @@ export function CricketKit({ color, size }: { color: string; size: number }) {
   );
 }
 
-export function CricketOutfield() {
+export const CricketOutfield = memo(function CricketOutfield() {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const grass = `outfield-grass-${id}`;
   return (
@@ -55,4 +55,4 @@ export function CricketOutfield() {
       <Path d="M176 225H184M176 335H184" stroke="#183C2B" strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
-}
+});
