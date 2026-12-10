@@ -7,7 +7,10 @@ import { HashLoader } from "@/components/hash-loader";
 import { theme } from "@/constants/theme";
 import { formatPoints } from "@/features/fantasy/format";
 import { useFantasyEntry } from "@/features/fantasy/hooks";
-import type { FantasyMatchPoints, FantasyOverview } from "@/features/fantasy/types";
+import type {
+  FantasyMatchPoints,
+  FantasyOverview,
+} from "@/features/fantasy/types";
 import { usePublicSchedule, type Fixture } from "@/features/leagues/schedule";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { dashboardStyles as shared } from "@/screens/shared/ui";
@@ -128,7 +131,10 @@ export function MatchLineup({
     index > 0 && !loadingSchedule ? ordered[index - 1][0] : undefined;
   const next =
     index >= 0 && !loadingSchedule ? ordered[index + 1]?.[0] : undefined;
-  if (schedule.isLoading || (!initialMatch && !selectedMatch && loadingPoints)) {
+  if (
+    schedule.isLoading ||
+    (!initialMatch && !selectedMatch && loadingPoints)
+  ) {
     return (
       <ScrollView style={shared.screen} contentContainerStyle={shared.scroll}>
         {pointsFeedback}
@@ -146,7 +152,7 @@ export function MatchLineup({
   if (snapshot?.recalculationPending) {
     scoreNote = "Recalculation pending";
   } else if (!snapshot) {
-    if (status === "upcoming") scoreNote = "Upcoming";
+    if (status === "upcoming") scoreNote = "";
     else if (status === "cancelled") scoreNote = "Cancelled";
     else if (loadingPoints) scoreNote = "Loading points";
   }
@@ -240,14 +246,24 @@ export function MatchLineup({
         />
       </ScrollView>
       {switchingMatch ? (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.loaderOverlay]}>
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.loaderOverlay]}
+        >
           <View style={styles.loaderBadge}>
             {entry.isPaused ? (
-              <Text accessibilityLiveRegion="polite" style={styles.scheduleNotice}>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={styles.scheduleNotice}
+              >
                 Waiting for a connection…
               </Text>
             ) : (
-              <HashLoader size={20} color={colors.accent} accessibilityLabel="Loading match lineup" />
+              <HashLoader
+                size={20}
+                color={colors.accent}
+                accessibilityLabel="Loading match lineup"
+              />
             )}
           </View>
         </View>
@@ -347,5 +363,10 @@ const styles = StyleSheet.create({
     lineHeight: 53,
   },
   scoreLabel: { color: colors.ink, fontFamily: fonts.label, fontSize: 15 },
-  scoreNote: { color: "#285239", fontFamily: fonts.body, fontSize: 12, marginTop: 3 },
+  scoreNote: {
+    color: "#285239",
+    fontFamily: fonts.body,
+    fontSize: 12,
+    marginTop: 3,
+  },
 });

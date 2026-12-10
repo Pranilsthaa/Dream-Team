@@ -21,7 +21,7 @@ export type SquadDraft = {
 
 type Rules = FantasyOverview["ruleSet"];
 
-export function makeSquadDraft(rules: Rules, entry?: FantasyEntrySquad): SquadDraft {
+export function makeSquadDraft(rules: Rules, entry?: FantasyEntrySquad | null): SquadDraft {
   const bySlot = new Map(entry?.picks.map((pick) => [pick.slot, pick]));
   return {
     entryName: entry?.entryName ?? "",
@@ -65,7 +65,7 @@ export function draftPicks({ slots, captainId, viceCaptainId }: SquadDraft): Squ
   }] : []);
 }
 
-export function reviewSquad(draft: SquadDraft, rules: Rules, baseline?: FantasyEntrySquad) {
+export function reviewSquad(draft: SquadDraft, rules: Rules, baseline?: FantasyEntrySquad | null) {
   const players = draft.slots.flatMap(({ player }) => player ? [player] : []);
   const starters = draft.slots.filter(({ player, isStarting }) => player && isStarting);
   const roleCounts = new Map<string, number>();

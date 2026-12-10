@@ -11,7 +11,7 @@ import { useEffect, useRef } from "react";
 import { sessionEnded } from "@/lib/api/authentication";
 import { useAuth } from "@/providers/auth-provider";
 import { fantasyApi } from "./api";
-import { isConflict } from "./format";
+import { isConflict, isNotFound } from "./format";
 import { fantasyKeys } from "./keys";
 import type {
   FantasyEntryPoints,
@@ -170,7 +170,15 @@ export function useFantasyEntry(
     enabled,
     queryFn:
       userId && tournamentId
-        ? ({ signal }) => fantasyApi.entry(tournamentId, matchId, signal)
+        ? async ({ signal }) => {
+            try {
+              return await fantasyApi.entry(tournamentId, matchId, signal);
+            } catch (error) {
+              // A fixture with no lineup is a resolved result for match navigation.
+              if (matchId && isNotFound(error)) return null;
+              throw error;
+            }
+          }
         : skipToken,
     placeholderData: keepPrevious
       ? (previous, query) => {
