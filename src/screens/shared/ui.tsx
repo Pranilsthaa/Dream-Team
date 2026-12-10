@@ -56,14 +56,25 @@ export function LeagueChips({
         <Pressable
           key={league.id}
           accessibilityRole="button"
-          accessibilityState={{ selected: (Array.isArray(selected) ? selected.includes(league.id) : selected === league.id) }}
+          accessibilityState={{
+            selected: Array.isArray(selected)
+              ? selected.includes(league.id)
+              : selected === league.id,
+          }}
           onPress={() => onSelect(league.id)}
-          style={[styles.chip, (Array.isArray(selected) ? selected.includes(league.id) : selected === league.id) && styles.selectedChip]}
+          style={[
+            styles.chip,
+            (Array.isArray(selected)
+              ? selected.includes(league.id)
+              : selected === league.id) && styles.selectedChip,
+          ]}
         >
           <Text
             style={[
               styles.chipText,
-              (Array.isArray(selected) ? selected.includes(league.id) : selected === league.id) && styles.selectedText,
+              (Array.isArray(selected)
+                ? selected.includes(league.id)
+                : selected === league.id) && styles.selectedText,
             ]}
           >
             {league.name}

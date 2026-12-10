@@ -46,6 +46,7 @@ function scoringKeys(userId: string, tournamentId: string) {
     fantasyKeys.points(userId, tournamentId),
     fantasyKeys.standings(userId, tournamentId),
     fantasyKeys.groupStandingsAll(userId, tournamentId),
+    fantasyKeys.groups(userId, tournamentId),
     fantasyKeys.scoringRunsAll(userId, tournamentId),
   ];
 }
@@ -192,20 +193,6 @@ export function useFantasyEntry(
       enabled && matchId && state.data && !state.data.isLocked
         ? pendingInterval
         : false,
-  });
-}
-
-export function useFantasyTransfers(tournamentId?: string, enabled = true) {
-  const userId = useFantasyAccount();
-  return useInfiniteQuery({
-    queryKey: fantasyKeys.transfers(userId, tournamentId),
-    initialPageParam: 1,
-    queryFn:
-      enabled && userId && tournamentId
-        ? ({ pageParam, signal }) =>
-            fantasyApi.transfers(tournamentId, pageParam, signal)
-        : skipToken,
-    getNextPageParam: nextPage,
   });
 }
 
@@ -431,7 +418,6 @@ export function useSaveFantasySquad(tournamentId: string) {
     (userId) => [
       fantasyKeys.overview(userId, tournamentId),
       fantasyKeys.entryAll(userId, tournamentId),
-      fantasyKeys.transfers(userId, tournamentId),
       fantasyKeys.standings(userId, tournamentId),
       fantasyKeys.groups(userId, tournamentId),
       fantasyKeys.groupStandingsAll(userId, tournamentId),

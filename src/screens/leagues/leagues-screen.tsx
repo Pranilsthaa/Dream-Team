@@ -2,9 +2,7 @@ import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
 import { useSelectedLeague, useTournaments } from "@/features/leagues/hooks";
-import { useSpectatorTournament } from "@/features/leagues/spectator";
 import { useAuth } from "@/providers/auth-provider";
-import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   Pressable,
@@ -15,7 +13,6 @@ import {
   View,
 } from "react-native";
 import { LeagueForm, type LeagueEditor } from "./league-form";
-import { FantasyGroupsPanel } from "@/screens/fantasy/groups/fantasy-groups-panel";
 import { QueryState } from "@/screens/shared/query-state";
 import {
   Card,
@@ -25,8 +22,6 @@ import {
 } from "@/screens/shared/ui";
 
 export function LeaguesScreen() {
-  const { create } = useLocalSearchParams<{ create?: string }>();
-  const { tournament } = useSpectatorTournament();
   const { session } = useAuth();
   const { query, leagues, league, select } = useSelectedLeague();
   const tournaments = useTournaments(league?.id);
@@ -48,8 +43,6 @@ export function LeaguesScreen() {
           />
         }
       >
-        <FantasyGroupsPanel key={tournament?.id} tournamentId={tournament?.id}
-          createRequested={create === "group"} onCloseCreate={() => router.setParams({ create: undefined })} />
         <SectionHeading
           action="+ Create"
           onPress={() => setEditor({ kind: "league" })}

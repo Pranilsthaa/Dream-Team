@@ -28,8 +28,6 @@ export const fantasyKeys = {
     [...scope(userId, tournamentId), "entry"] as const,
   entry: (userId?: string, tournamentId?: string, matchId?: string) =>
     [...scope(userId, tournamentId), "entry", matchId ?? "current"] as const,
-  transfers: (userId?: string, tournamentId?: string) =>
-    [...scope(userId, tournamentId), "transfers"] as const,
   points: (userId?: string, tournamentId?: string) =>
     [...scope(userId, tournamentId), "points"] as const,
 

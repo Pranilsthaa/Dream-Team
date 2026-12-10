@@ -204,20 +204,6 @@ export type SaveSquadInput = {
   picks: SquadPickInput[];
 };
 
-export type FantasyTransfer = {
-  id: string;
-  matchId: string | null;
-  matchNumber: number | null;
-  outgoingPlayerId: string;
-  outgoingPlayerName: string;
-  incomingPlayerId: string;
-  incomingPlayerName: string;
-  salePrice: DecimalString | null;
-  purchasePrice: DecimalString | null;
-  requestId: string;
-  createdAt: IsoTimestamp;
-};
-
 // ───────────── Participant: points ─────────────
 
 export type FantasyPickPoints = {
@@ -264,14 +250,18 @@ export type FantasyStandingRow = {
   userId: string;
   username: string;
   totalPoints: DecimalString;
+  latestMatchPoints: DecimalString | null;
+  previousRank: number | null;
 };
 
 export type FantasyStandingsPage = {
   tournamentId: string;
   groupId: string | null;
   groupName: string | null;
-  isOwner?: boolean;
+  isOwner: boolean;
   pointsPending: boolean;
+  latestMatchNumber: number | null;
+  scoredAt: IsoTimestamp | null;
   myStanding: FantasyStandingRow | null;
   data: FantasyStandingRow[];
   page: number;
@@ -285,6 +275,7 @@ export type FantasyGroup = {
   isOwner: boolean;
   isMember: boolean;
   memberCount: number;
+  myRank: number | null;
   createdAt: IsoTimestamp;
 };
 

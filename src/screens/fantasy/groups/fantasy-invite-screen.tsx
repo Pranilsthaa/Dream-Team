@@ -66,7 +66,7 @@ export function FantasyInviteScreen() {
         router.replace({ pathname: "/squad", params: { tournamentId } });
         return;
       }
-      setError(failure instanceof Error ? failure.message : "Could not join the group.");
+      setError(failure instanceof Error ? failure.message : "Could not join the league.");
     } finally {
       if (active.current) setBusy(false);
     }
@@ -92,7 +92,7 @@ export function FantasyInviteScreen() {
   return (
     <ScrollView style={shared.screen} contentContainerStyle={shared.scroll} keyboardShouldPersistTaps="handled">
       <Card style={styles.stack}>
-        <Text style={shared.body}>Paste a private fantasy group’s invite link or code.</Text>
+        <Text style={shared.body}>Paste the invite link or code from your league organizer.</Text>
         <AuthField control={form.control} name="code" label="Invite link or code"
           autoCapitalize="none" autoCorrect={false} editable={!busy} maxLength={2048}
           rules={{ validate: (value) => Boolean(readFantasyInvite(value)) || "Enter a valid invite link or code." }}
@@ -100,7 +100,7 @@ export function FantasyInviteScreen() {
         {error || invalidInvite ? (
           <Text accessibilityRole="alert" style={styles.error}>{error ?? "This invite link doesn’t contain a valid code."}</Text>
         ) : null}
-        <ActionButton loading={busy} onPress={() => void submit()}>Join group</ActionButton>
+        <ActionButton loading={busy} onPress={() => void submit()}>Join league</ActionButton>
         {pending?.squadTournamentId && userId === pending.accountId ? (
           <ActionButton variant="secondary" onPress={() => router.replace({
             pathname: "/squad", params: { tournamentId: pending.squadTournamentId },

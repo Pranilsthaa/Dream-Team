@@ -15,7 +15,6 @@ import type {
   FantasyRulesInput,
   FantasySetup,
   FantasyStandingsPage,
-  FantasyTransfer,
   RedeemInvitationResult,
   SaveSquadInput,
   ScoringDrainResult,
@@ -126,14 +125,6 @@ export const fantasyApi = {
       await apiClient.put<FantasyEntrySquad>(
         `${participant(tournamentId)}/entry/squad`,
         input,
-      )
-    ).data;
-  },
-  async transfers(tournamentId: string, page: number, signal?: AbortSignal) {
-    return (
-      await apiClient.get<Page<FantasyTransfer>>(
-        `${participant(tournamentId)}/entry/transfers`,
-        { params: { page }, signal },
       )
     ).data;
   },

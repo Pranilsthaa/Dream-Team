@@ -1,6 +1,7 @@
 import { setStringAsync } from "expo-clipboard";
 import { createURL } from "expo-linking";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
+import { Stack } from "expo-router/stack";
 import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
@@ -45,7 +46,7 @@ export function FantasyGroupScreen() {
   if (!isFantasyId(tournamentId) || !isFantasyId(groupId)) {
     return (
       <View style={[shared.screen, shared.scroll]}>
-        <QueryState empty="This group link is incomplete." />
+        <QueryState empty="This league link is incomplete." />
       </View>
     );
   }
@@ -70,19 +71,21 @@ function GroupDetail({
   const first = standings.data?.pages[0];
   const pullRefresh = usePullRefresh(() => standings.refetch());
   const denied = isForbidden(standings.error);
+  const [manageInvites, setManageInvites] = useState(false);
 
   return (
     <ScrollView
       style={shared.screen}
-      contentContainerStyle={shared.scroll}
+      contentContainerStyle={[styles.contentStyle, styles.page]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl tintColor={theme.colors.accent} {...pullRefresh} />
       }
     >
+      <Stack.Screen options={{ title: first?.groupName ?? "Private league" }} />
       {denied ? (
         <Card style={styles.stack}>
-          <Text style={shared.cardTitle}>This group is private</Text>
+          <Text style={shared.cardTitle}>This league is private</Text>
           <Text style={shared.body}>
             Join using a valid invite to see its standings.
           </Text>
@@ -95,12 +98,6 @@ function GroupDetail({
         </Card>
       ) : (
         <>
-          <SectionHeading>{first?.groupName ?? "Private group"}</SectionHeading>
-          {first?.pointsPending ? (
-            <Text accessibilityLiveRegion="polite" style={styles.warning}>
-              Scoring pending
-            </Text>
-          ) : null}
           <FantasyStandings
             pages={standings.data?.pages}
             paused={!standings.data && standings.isPaused}
@@ -114,7 +111,18 @@ function GroupDetail({
             onRefresh={() => void standings.refetch()}
           />
           {first?.isOwner ? (
-            <Invitations tournamentId={tournamentId} groupId={groupId} />
+            <>
+              <ActionButton
+                variant="secondary"
+                size="compact"
+                onPress={() => setManageInvites(!manageInvites)}
+              >
+                {manageInvites ? "Hide invites" : "Manage invites"}
+              </ActionButton>
+              {manageInvites ? (
+                <Invitations tournamentId={tournamentId} groupId={groupId} />
+              ) : null}
+            </>
           ) : null}
         </>
       )}
@@ -404,6 +412,8 @@ function ShareInvite({ token }: { token: string }) {
 }
 
 const styles = StyleSheet.create({
+  contentStyle: { paddingHorizontal: 8, paddingBottom: 28, paddingTop: 6 },
+  page: { width: "100%", maxWidth: 680, alignSelf: "center", gap: 12 },
   stack: { gap: 10, marginTop: 8 },
   warning: { color: theme.colors.warning, fontFamily: theme.fonts.label },
 });

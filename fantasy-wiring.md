@@ -100,7 +100,6 @@ Base path: `/api/tournaments/:tournamentId/fantasy`
 | `GET`  | `/players`         | `?page=1&teamId=&role=&search=` | Paginated active player pool (`registrationId`, `playerId`, `name`, `role`, `teamId`, `teamCode`, `price`).                                                                                                                                |
 | `GET`  | `/entry`           | `?roundId=`                     | User's entry, transfer allowance, budget summary, and resolved squad for the requested/next open round (`isCarriedForward`, `isLocked`, `version`, `picks`). Returns `404` if no entry yet or if requesting a round prior to a late entry. |
 | `PUT`  | `/entry/squad`     | `SaveSquadDto`                  | Creates entry + initial squad on first valid save, or saves edits/transfers for the next open round.                                                                                                                                       |
-| `GET`  | `/entry/transfers` | `?page=1`                       | Paginated tournament-wide transfer history (newest first).                                                                                                                                                                                 |
 | `GET`  | `/entry/points`    | —                               | Total tournament points (`totalPoints`), `pointsPending`, and per-match/pick breakdowns with `recalculationPending`, `participated`, `basePoints`, `appliedMultiplier`, `effectivePoints`, and rule `breakdown`.                           |
 
 ### Saving a Squad & Making Transfers (`PUT /entry/squad`)
@@ -172,12 +171,14 @@ Base paths:
 | -------- | ---------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `GET`    | `/api/tournaments/:tournamentId/fantasy/standings?page=1`                          | Any signed-in user                             | Paginated tournament-wide leaderboard (`RANK()` with shared tie ranks), `myStanding`, and `pointsPending`.               |
 | `POST`   | `/api/tournaments/:tournamentId/fantasy/groups`                                    | Any signed-in user                             | Create a private group (`{ "name": "Office League" }`). Auto-links creator's entry if they have one.                     |
-| `GET`    | `/api/tournaments/:tournamentId/fantasy/groups?page=1`                             | Signed-in user                                 | List user's owned and joined private groups in this tournament with `memberCount`.                                       |
-| `GET`    | `/api/tournaments/:tournamentId/fantasy/groups/:groupId/standings?page=1`          | Group members & creator only (`403` otherwise) | Paginated private group leaderboard with `myStanding` and `pointsPending`.                                               |
+| `GET`    | `/api/tournaments/:tournamentId/fantasy/groups?page=1`                             | Signed-in user                                 | List user's owned and joined private groups in this tournament with `memberCount` and the user’s `myRank`.                                       |
+| `GET`    | `/api/tournaments/:tournamentId/fantasy/groups/:groupId/standings?page=1`          | Group members & creator only (`403` otherwise) | Paginated private group leaderboard with `isOwner`, `myStanding`, and `pointsPending`.                                               |
 | `POST`   | `/api/tournaments/:tournamentId/fantasy/groups/:groupId/invitations`               | Group creator only (`403` otherwise)           | Create invite (`maxUses`, `expiresAt`, optional `email`). Returns raw `token` **once** — construct share link on client. |
 | `GET`    | `/api/tournaments/:tournamentId/fantasy/groups/:groupId/invitations`               | Group creator only                             | List invitations (`maxUses`, `usesCount`, `expiresAt`, `revokedAt`). Never returns `token` or `tokenHash`.               |
 | `DELETE` | `/api/tournaments/:tournamentId/fantasy/groups/:groupId/invitations/:invitationId` | Group creator only                             | Revoke an invitation (`204`).                                                                                            |
 | `POST`   | `/api/fantasy/invitations/redeem`                                                  | Any signed-in user                             | Redeem `{ "token": "<rawToken>" }` using the user's tournament entry.                                                    |
+
+Both standings responses include `latestMatchNumber` and `scoredAt`. Each row includes `latestMatchPoints` and `previousRank`. Previous rank uses the current league roster and totals before the latest match's points. It is null until two matches have been scored.
 
 ### Invite Deep-Link Admission Flow
 
@@ -252,7 +253,7 @@ export const fantasyKeys = {
 
 ### Invalidation Matrix
 
-- After **`PUT /entry/squad`**: invalidate `overview`, `entry`, `transfers`, and `tournamentStandings`.
+- After **`PUT /entry/squad`**: invalidate `overview`, `entry`, and the league list and standings.
 - After **`POST /groups`** or **`POST /api/fantasy/invitations/redeem`**: invalidate `myGroups` and `groupStandings`.
-- After **`POST /scoring-runs/drain`** (or when polling while `pointsPending === true`): invalidate `points`, `tournamentStandings`, `groupStandings`, and `scoringRuns`.
+- After **`POST /scoring-runs/drain`** (or when polling while `pointsPending === true`): invalidate `points`, `tournamentStandings`, `myGroups`, `groupStandings`, and `scoringRuns`.
 - **Polling guidance**: When `pointsPending === true` or `recalculationPending === true`, poll `points` / `standings` at a relaxed interval (e.g. `15_000ms`) and stop polling once `pointsPending` flips to `false`.

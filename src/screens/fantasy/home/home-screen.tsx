@@ -19,6 +19,7 @@ import {
   isNotFound,
 } from "@/features/fantasy/format";
 import {
+  useFantasyGroups,
   useFantasyOverview,
   useFantasyPoints,
   useFantasyStandings,
@@ -26,21 +27,14 @@ import {
 import type { FantasyOverview } from "@/features/fantasy/types";
 import { useSpectatorTournament } from "@/features/leagues/spectator";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
-import { FantasyStandings } from "@/screens/fantasy/fantasy-standings";
+import { FantasyLeaguesSection } from "@/screens/fantasy/groups/fantasy-leagues-section";
 import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
-import { DashboardIcon, type IconName } from "@/screens/shared/icon";
 import {
   Card,
   SectionHeading,
   dashboardStyles as shared,
 } from "@/screens/shared/ui";
 import { ArrowLeftRight, Shield, Shirt } from "lucide-react-native";
-
-const actions: { label: string; icon: IconName }[] = [
-  { label: "Create group", icon: "plus" },
-  { label: "Join with code", icon: "link" },
-  { label: "Fixtures", icon: "matches" },
-];
 
 export function HomeScreen() {
   const { tournament, query } = useSpectatorTournament();
@@ -55,7 +49,7 @@ export function HomeScreen() {
         />
       ) : (
         <ScrollView contentContainerStyle={[shared.scroll, styles.content]}>
-          <FantasyHeading />
+          <SectionHeading>Fantasy</SectionHeading>
           {query.isLoading ? (
             <TournamentSummary />
           ) : (
@@ -71,21 +65,9 @@ export function HomeScreen() {
               retry={() => query.refetch()}
             />
           )}
-          <QuickActions />
         </ScrollView>
       )}
     </View>
-  );
-}
-
-function FantasyHeading() {
-  return (
-    <SectionHeading
-      action="My leagues"
-      onPress={() => router.navigate("/leagues")}
-    >
-      Fantasy
-    </SectionHeading>
   );
 }
 
@@ -107,6 +89,7 @@ function TournamentFantasy({
     tournamentId,
     focused && Boolean(overview),
   );
+  const groups = useFantasyGroups(tournamentId, focused && Boolean(overview));
   const points = useFantasyPoints(
     tournamentId,
     focused && Boolean(overview?.hasEntry),
@@ -118,11 +101,11 @@ function TournamentFantasy({
   const recalculationPending = points.data?.matches.some(
     (match) => match.recalculationPending,
   );
-
   const pullRefresh = usePullRefresh(() =>
     Promise.all([
       overviewQuery.refetch(),
       overview && standings.refetch(),
+      overview && groups.refetch(),
       overview?.hasEntry && points.refetch(),
     ]),
   );
@@ -135,7 +118,7 @@ function TournamentFantasy({
           <RefreshControl {...pullRefresh} tintColor={theme.colors.accent} />
         }
       >
-        <FantasyHeading />
+        <SectionHeading>Fantasy</SectionHeading>
         {unavailable ? (
           <Card style={styles.stack}>
             <Text style={shared.cardTitle}>Fantasy entries aren’t open</Text>
@@ -179,7 +162,6 @@ function TournamentFantasy({
                 latest={points.data?.matches.at(-1)}
               />
             ) : null}
-            <QuickActions />
             {overview ? (
               <>
                 <SectionHeading
@@ -196,23 +178,12 @@ function TournamentFantasy({
                     captain multiplier
                   </Text>
                 </Card>
-                <SectionHeading>Tournament standings</SectionHeading>
-                {standings.isLoading && !standings.data ? (
-                  <Text style={shared.body}>Loading standings…</Text>
-                ) : (
-                  <FantasyStandings
-                    pages={standings.data?.pages}
-                    paused={!standings.data && standings.isPaused}
-                    loading={standings.isLoading}
-                    error={standings.error}
-                    hasMore={standings.hasNextPage}
-                    loadingMore={standings.isFetchingNextPage}
-                    onMore={() =>
-                      standings.fetchNextPage({ cancelRefetch: false })
-                    }
-                    onRefresh={() => standings.refetch()}
-                  />
-                )}
+                <FantasyLeaguesSection
+                  tournamentId={tournamentId}
+                  tournamentName={tournamentName}
+                  groups={groups}
+                  overall={standings}
+                />
               </>
             ) : null}
           </>
@@ -226,35 +197,6 @@ function TournamentFantasy({
         {overview ? <PublishedRules rules={overview.ruleSet} /> : null}
       </BottomSheet>
     </View>
-  );
-}
-
-function QuickActions() {
-  return (
-    <>
-      <SectionHeading>Quick actions</SectionHeading>
-      <View style={styles.actions}>
-        {actions.map(({ label, icon }) => (
-          <Pressable
-            key={label}
-            accessibilityRole="button"
-            style={styles.action}
-            onPress={() => {
-              if (icon === "link") router.navigate("/fantasy-invite");
-              else if (icon === "plus")
-                router.navigate({
-                  pathname: "/leagues",
-                  params: { create: "group" },
-                });
-              else router.navigate("/matches");
-            }}
-          >
-            <DashboardIcon name={icon} size={24} />
-            <Text style={styles.actionLabel}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </>
   );
 }
 
@@ -304,21 +246,27 @@ function TournamentSummary({
       </View>
       {overview?.hasEntry ? (
         <View style={styles.stats}>
-          <View
-            accessible
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel={
               rankLoading && rank == null
-                ? "Loading rank"
-                : `Rank, ${rank ?? "unavailable"}`
+                ? "View overall standings, loading rank"
+                : `View overall standings, rank ${rank ?? "unavailable"}`
             }
             style={styles.stat}
+            onPress={() =>
+              router.push({
+                pathname: "/fantasy-general-standings",
+                params: { tournamentId: overview.tournamentId },
+              })
+            }
           >
             <MetricNumber
               loading={rankLoading && rank == null}
               value={rank == null ? "—" : `#${rank}`}
             />
-            <Text style={shared.body}>Rank</Text>
-          </View>
+            <Text style={shared.body}>Rank ›</Text>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
@@ -329,7 +277,10 @@ function TournamentSummary({
             onPress={() =>
               router.navigate({
                 pathname: "/match-points",
-                params: { tournamentId: overview.tournamentId, matchId: latest?.matchId },
+                params: {
+                  tournamentId: overview.tournamentId,
+                  matchId: latest?.matchId,
+                },
               })
             }
             style={styles.score}
@@ -544,25 +495,4 @@ const styles = StyleSheet.create({
   },
   statValue: { fontFamily: fonts.display, fontSize: 30, color: colors.accent },
   pending: { fontFamily: fonts.label, color: colors.warning },
-  actions: { flexDirection: "row", gap: 8 },
-  action: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 8,
-    gap: 8,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRadius: 14,
-    minHeight: 82,
-  },
-  actionLabel: {
-    fontFamily: fonts.label,
-    fontSize: 13,
-    lineHeight: 17,
-    textAlign: "center",
-    color: colors.text,
-  },
 });
