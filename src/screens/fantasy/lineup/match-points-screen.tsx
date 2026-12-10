@@ -35,9 +35,14 @@ export function MatchPointsScreen() {
         loadingPoints={points.isLoading}
         matches={points.data?.matches ?? []}
         initialMatch={matchId}
-        pointsFeedback={points.error ? (
-          <QueryState error={points.error} retry={() => void points.refetch()} />
-        ) : null}
+        pointsFeedback={
+          points.error ? (
+            <QueryState
+              error={points.error}
+              retry={() => void points.refetch()}
+            />
+          ) : null
+        }
       />
     );
   }
