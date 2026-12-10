@@ -1,6 +1,7 @@
-import { ChevronDown } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
@@ -23,6 +24,7 @@ import { dashboardStyles as shared } from "@/screens/shared/ui";
 import { router } from "expo-router";
 import {
   CricketGround,
+  LineupPlaceholder,
   PlayerIdentity,
   type GroundPlayer,
 } from "../cricket-ground";
@@ -37,22 +39,50 @@ export function MatchLineup({
   initialMatch,
   focused,
   loadingPoints,
-  timezone,
 }: {
   overview: FantasyOverview;
   matches: FantasyMatchPoints[];
   initialMatch?: string;
   focused: boolean;
   loadingPoints: boolean;
-  timezone: string;
 }) {
   const schedule = usePublicSchedule(overview.tournamentId, "all", focused);
+  const {
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    isPaused,
+  } = schedule;
+  useEffect(() => {
+    if (
+      focused &&
+      hasNextPage &&
+      !isFetching &&
+      !isFetchNextPageError &&
+      !isPaused
+    ) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
+  }, [
+    fetchNextPage,
+    focused,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    isPaused,
+  ]);
+
   const fixtures = schedule.data?.pages.flatMap((page) => page.data) ?? [];
   const [choice, setChoice] = useState(initialMatch);
-  const [picker, setPicker] = useState(false);
   const editable = overview.editableFixture;
   const live = fixtures.find((fixture) => fixture.status === "live");
-  const id = choice ?? editable?.id ?? live?.id ?? matches.at(-1)?.matchId;
+  const id =
+    choice ??
+    editable?.id ??
+    live?.id ??
+    matches.at(-1)?.matchId ??
+    fixtures[0]?.id;
   const fixture = fixtures.find((item) => item.id === id);
   const snapshot = matches.find((match) => match.matchId === id);
   const entry = useFantasyEntry(
@@ -63,63 +93,140 @@ export function MatchLineup({
   const matchNumber =
     fixture?.matchNumber ??
     snapshot?.matchNumber ??
-    entry.data?.matchNumber ??
-    (editable?.id === id ? editable?.matchNumber : undefined);
-  const scheduledAt =
-    fixture?.date ?? (editable?.id === id ? editable?.date : undefined);
-  const label = fixture
-    ? fixtureTitle(fixture)
-    : matchNumber != null
+    (editable?.id === id ? editable.matchNumber : undefined) ??
+    entry.data?.matchNumber;
+  const label =
+    matchNumber != null
       ? `Match ${matchNumber}`
       : id
         ? "Match lineup"
         : "Tournament squad";
+  const matchOrder = new Map<string, { matchNumber: number; date?: string }>();
+  for (const match of matches) {
+    matchOrder.set(match.matchId, {
+      matchNumber: match.matchNumber,
+      date: match.lockedAt ?? undefined,
+    });
+  }
+  if (editable) matchOrder.set(editable.id, editable);
+  for (const item of fixtures) matchOrder.set(item.id, item);
+  if (id && matchNumber != null && !matchOrder.has(id)) {
+    matchOrder.set(id, { matchNumber });
+  }
+  const ordered = Array.from(matchOrder).sort(([, a], [, b]) => {
+    if (a.date && b.date) {
+      return (
+        Date.parse(a.date) - Date.parse(b.date) || a.matchNumber - b.matchNumber
+      );
+    }
+    // An undated lineup follows dated fixtures in the fallback list.
+    return Number(!a.date) - Number(!b.date) || a.matchNumber - b.matchNumber;
+  });
+  const index = ordered.findIndex(([matchId]) => matchId === id);
+  const loadingSchedule = hasNextPage && !isFetchNextPageError && !isPaused;
+  const previous =
+    index > 0 && !loadingSchedule ? ordered[index - 1][0] : undefined;
+  const next =
+    index >= 0 && !loadingSchedule ? ordered[index + 1]?.[0] : undefined;
   const canEdit = Boolean(
     id &&
     id === editable?.id &&
     !snapshot &&
     (!fixture || fixture.status === "upcoming"),
   );
-  function choose(value: string) {
-    setChoice(value);
-    setPicker(false);
-  }
   if (schedule.isLoading || (!id && loadingPoints)) {
-    return <Text accessibilityLiveRegion="polite" style={shared.body}>Loading match…</Text>;
+    return (
+      <LineupPlaceholder
+        loadingHeader
+        startingSize={overview.ruleSet.startingSize}
+        squadSize={overview.ruleSet.squadSize}
+      />
+    );
+  }
+  const status =
+    fixture?.status ?? (editable?.id === id ? "upcoming" : undefined);
+  let scoreNote: string | undefined;
+  if (snapshot?.recalculationPending) {
+    scoreNote = "Recalculation pending";
+  } else if (!snapshot) {
+    if (status === "upcoming") scoreNote = "Upcoming";
+    else if (status === "cancelled") scoreNote = "Cancelled";
+    else if (loadingPoints) scoreNote = "Loading points";
   }
   return (
     <View style={styles.stack}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={"Switch match, " + label}
-        onPress={() => setPicker(true)}
-        style={styles.switcher}
-      >
-        <View style={styles.grow}>
-          {fixture ? (
-            <Text style={styles.kicker}>MATCH {matchNumber}</Text>
-          ) : null}
-          <Text style={styles.matchTitle}>{label}</Text>
-          {scheduledAt ? (
-            <Text style={styles.meta}>
-              {new Date(scheduledAt).toLocaleString(undefined, {
-                month: "short",
-                day: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-                timeZone: timezone,
-              })}
-              {fixture ? ` · ${fixture.status}` : ""}
+      <View style={styles.matchHeader}>
+        <View style={styles.matchNavigation}>
+          <MatchArrow
+            direction="previous"
+            onPress={previous ? () => setChoice(previous) : undefined}
+          />
+          <View style={styles.matchHeading}>
+            <Text
+              accessibilityRole="header"
+              accessibilityLiveRegion="polite"
+              style={styles.matchTitle}
+            >
+              {label}
             </Text>
-          ) : null}
+            {fixture ? (
+              <Text style={styles.matchTeams}>
+                {fixtureTitle(fixture)}
+                {status === "live" ? " · Live" : ""}
+              </Text>
+            ) : null}
+          </View>
+          <MatchArrow
+            direction="next"
+            onPress={next ? () => setChoice(next) : undefined}
+          />
         </View>
-        <ChevronDown color={theme.colors.accent} />
-      </Pressable>
-      {snapshot ? (
-        <Text style={shared.body}>
-          {formatPoints(snapshot.points)} match points
-          {snapshot.recalculationPending ? " · Recalculation pending" : ""}
+        {id ? (
+          <View style={styles.scoreCard} accessibilityLiveRegion="polite">
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <Svg width="100%" height="100%">
+                <Defs>
+                  <LinearGradient
+                    id="match-score"
+                    x1="0%"
+                    y1="100%"
+                    x2="100%"
+                    y2="0%"
+                  >
+                    <Stop offset="0" stopColor="#8FD991" />
+                    <Stop offset="1" stopColor="#E2F797" />
+                  </LinearGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill="url(#match-score)" />
+              </Svg>
+            </View>
+            <Text style={styles.score}>
+              {snapshot ? formatPoints(snapshot.points) : "—"}
+            </Text>
+            <Text style={styles.scoreLabel}>Match points</Text>
+            {scoreNote ? (
+              <Text style={styles.scoreNote}>{scoreNote}</Text>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+      {loadingSchedule || (hasNextPage && isPaused) ? (
+        <Text accessibilityLiveRegion="polite" style={styles.scheduleNotice}>
+          {isPaused
+            ? "Waiting for a connection to load matches…"
+            : "Loading matches…"}
         </Text>
+      ) : null}
+      {schedule.error || (!id && !loadingSchedule) ? (
+        <FantasyQueryState
+          label="Loading matches"
+          paused={!schedule.data && schedule.isPaused}
+          error={schedule.error}
+          empty={id ? undefined : "No published matches."}
+          retry={() =>
+            void (isFetchNextPageError ? fetchNextPage() : schedule.refetch())
+          }
+        />
       ) : null}
       <FixtureGround
         key={id ?? "current"}
@@ -132,67 +239,31 @@ export function MatchLineup({
           if (id) setChoice(id);
         }}
       />
-      <BottomSheet
-        open={picker}
-        onClose={() => setPicker(false)}
-        title="Switch match"
-      >
-        {editable && !fixtures.some((fixture) => fixture.id === editable.id) ? (
-          <ActionButton variant="secondary" onPress={() => choose(editable.id)}>
-            {`Match ${editable.matchNumber} · Manage lineup`}
-          </ActionButton>
-        ) : null}
-        {fixtures.map((f) => (
-          <Pressable
-            key={f.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: id === f.id }}
-            style={[styles.option, id === f.id && styles.selected]}
-            onPress={() => choose(f.id)}
-          >
-            <Text style={styles.kicker}>
-              MATCH {f.matchNumber} · {f.status.toUpperCase()}
-            </Text>
-            <Text style={shared.cardTitle}>{fixtureTitle(f)}</Text>
-          </Pressable>
-        ))}
-        {matches
-          .filter((m) => !fixtures.some((f) => f.id === m.matchId))
-          .map((m) => (
-            <ActionButton
-              key={m.matchId}
-              variant="secondary"
-              onPress={() => choose(m.matchId)}
-            >
-              {"Match " +
-                m.matchNumber +
-                " · " +
-                formatPoints(m.points) +
-                " pts"}
-            </ActionButton>
-          ))}
-        {schedule.error ||
-        (!fixtures.length && !editable && !matches.length) ? (
-          <FantasyQueryState
-            label="Loading matches"
-            paused={!schedule.data && schedule.isPaused}
-            loading={schedule.isLoading}
-            error={schedule.error}
-            empty="No published matches."
-            retry={() => void schedule.refetch()}
-          />
-        ) : null}
-        {schedule.hasNextPage ? (
-          <ActionButton
-            variant="secondary"
-            loading={schedule.isFetchingNextPage}
-            onPress={() => void schedule.fetchNextPage()}
-          >
-            More matches
-          </ActionButton>
-        ) : null}
-      </BottomSheet>
     </View>
+  );
+}
+
+function MatchArrow({
+  direction,
+  onPress,
+}: {
+  direction: "previous" | "next";
+  onPress?: () => void;
+}) {
+  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        direction === "previous" ? "Previous match" : "Next match"
+      }
+      accessibilityState={{ disabled: !onPress }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.arrow, pressed && styles.arrowPressed]}
+    >
+      <Icon size={25} color={onPress ? colors.text : "#526B59"} />
+    </Pressable>
   );
 }
 
@@ -219,7 +290,12 @@ function FixtureGround({
   const squad = entry.data;
   const editable =
     canEdit && squad && !squad.isLocked && squad.matchId === matchId;
-  const scores = new Map(snapshot?.picks.map((pick) => [pick.tournamentPlayerId, pick.effectivePoints]));
+  const scores = new Map(
+    snapshot?.picks.map((pick) => [
+      pick.tournamentPlayerId,
+      pick.effectivePoints,
+    ]),
+  );
   const players: GroundPlayer[] = (squad?.picks ?? []).map((pick) => ({
     ...pick,
     points: scores.get(pick.tournamentPlayerId),
@@ -264,7 +340,12 @@ function FixtureGround({
   }
   if (!players.length) {
     if (overview.hasEntry && entry.isLoading) {
-      return <Text accessibilityLiveRegion="polite" style={shared.body}>Loading lineup…</Text>;
+      return (
+        <LineupPlaceholder
+          startingSize={overview.ruleSet.startingSize}
+          squadSize={overview.ruleSet.squadSize}
+        />
+      );
     }
     if (!overview.hasEntry && canEdit)
       return (
@@ -304,9 +385,6 @@ function FixtureGround({
           setSwapping(false);
         }}
       />
-      {squad?.isLocked && matchId ? (
-        <Text style={styles.meta}>Locked lineup</Text>
-      ) : null}
       {editable ? (
         <Text style={styles.meta}>
           {squad.transfersRemaining} tournament transfers left · Lineup changes
@@ -409,29 +487,58 @@ function FixtureGround({
 const { colors, fonts } = theme;
 const styles = StyleSheet.create({
   stack: { gap: 8 },
-  grow: { flex: 1 },
-  switcher: {
+  matchHeader: { alignItems: "center", gap: 5 },
+  matchNavigation: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 14,
-    gap: 10,
-    borderRadius: 14,
-    backgroundColor: colors.deep,
+    width: "100%",
+    maxWidth: 320,
   },
-  kicker: {
-    fontFamily: fonts.label,
+  matchHeading: { flex: 1, alignItems: "center" },
+  matchTitle: {
+    fontFamily: fonts.display,
+    color: colors.text,
+    fontSize: 29,
+    textAlign: "center",
+  },
+  matchTeams: {
     color: colors.accent,
-    fontSize: 11,
-    letterSpacing: 1.2,
+    fontFamily: fonts.label,
+    fontSize: 15,
+    textAlign: "center",
   },
-  matchTitle: { fontFamily: fonts.display, color: colors.text, fontSize: 29 },
+  scheduleNotice: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  arrow: {
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 24,
+  },
+  arrowPressed: { backgroundColor: colors.surface },
+  scoreCard: {
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 132,
+    marginTop: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 16,
+    overflow: "hidden",
+  },
+  score: {
+    color: colors.ink,
+    fontFamily: fonts.display,
+    fontSize: 48,
+    lineHeight: 53,
+  },
+  scoreLabel: { color: colors.ink, fontFamily: fonts.label, fontSize: 15 },
+  scoreNote: { color: "#285239", fontFamily: fonts.body, fontSize: 12, marginTop: 3 },
   meta: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 14 },
-  option: {
-    gap: 4,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-  },
-  selected: { borderLeftWidth: 4, borderColor: colors.accent },
   error: { color: colors.warning, fontFamily: fonts.label },
 });

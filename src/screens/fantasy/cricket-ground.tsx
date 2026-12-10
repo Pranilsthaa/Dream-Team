@@ -1,11 +1,12 @@
-import { LeagueChips } from "@/screens/shared/ui";
-import { Image } from "expo-image";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { theme } from "@/constants/theme";
 import { formatPoints } from "@/features/fantasy/format";
 import type { SquadPick } from "@/features/fantasy/types";
+
+import { CricketKit, CricketOutfield } from "./cricket-artwork";
 
 export type GroundPlayer = Pick<
   SquadPick,
@@ -50,12 +51,7 @@ export function PlayerIdentity({
 }) {
   return (
     <View style={styles.identity}>
-      <Image
-        source={require("@/assets/illustrations/jersey.svg")}
-        tintColor={kitColor(team ?? "")}
-        contentFit="contain"
-        style={{ width: 62, height: 60 }}
-      />
+      <CricketKit color={kitColor(team ?? "")} size={66} />
       <View style={{ flex: 1 }}>
         <Text style={styles.roleLabel}>
           {[role, team].filter(Boolean).join(" · ")}
@@ -70,9 +66,11 @@ export function PlayerIdentity({
 function PlayerTile({
   player,
   onSelect,
+  fiveAcross,
 }: {
   player: GroundPlayer;
   onSelect: (player: GroundPlayer) => void;
+  fiveAcross: boolean;
 }) {
   const team = player.teamCode ?? "";
   const color = kitColor(team);
@@ -98,22 +96,21 @@ function PlayerTile({
         .filter(Boolean)
         .join(", ")}
       onPress={() => onSelect(player)}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.tile, fiveAcross && styles.fiveAcross, pressed && styles.pressed]}
     >
-      <View style={styles.kit}>
-        <Image
-          source={require("@/assets/illustrations/jersey.svg")}
-          tintColor={color}
-          contentFit="contain"
-          style={styles.image}
-        />
-        <Text style={styles.kitMark}>{player.role ?? "XI"}</Text>
-        {badge ? <Text style={styles.badge}>{badge}</Text> : null}
+      <View style={styles.playerCard}>
+        <View style={styles.kit}>
+          <CricketKit color={color} size={42} />
+          {team ? <Text style={styles.kitMark}>{team}</Text> : null}
+          {badge ? <Text style={styles.badge}>{badge}</Text> : null}
+        </View>
+        <Text numberOfLines={1} style={styles.name}>
+          {player.playerName}
+        </Text>
+        <Text numberOfLines={1} style={styles.infoStrip}>
+          {detail || player.role || "—"}
+        </Text>
       </View>
-      <Text numberOfLines={1} style={styles.name}>
-        {player.playerName}
-      </Text>
-      {detail ? <Text style={styles.detail}>{detail}</Text> : null}
     </Pressable>
   );
 }
@@ -125,7 +122,7 @@ export function CricketGround({
   players: GroundPlayer[];
   onSelect: (player: GroundPlayer) => void;
 }) {
-  const [view, setView] = useState("pitch");
+  const [view, setView] = useState<"Pitch" | "List">("Pitch");
   const sorted = [...players].sort((a, b) => a.slot - b.slot);
   const starters = sorted.filter((p) => p.isStarting);
   const bench = sorted.filter((p) => !p.isStarting);
@@ -137,6 +134,7 @@ export function CricketGround({
             key={p.tournamentPlayerId}
             player={p}
             onSelect={onSelect}
+            fiveAcross={group.length >= 5}
           />
         ))}
       </View>
@@ -146,16 +144,23 @@ export function CricketGround({
     (p) => !roles.some(([role]) => role === p.role),
   );
   return (
-    <View style={{ gap: 8 }}>
-      <LeagueChips
-        selected={view}
-        onSelect={setView}
-        items={[
-          { id: "pitch", name: "Pitch" },
-          { id: "list", name: "List" },
-        ]}
-      />
-      {view === "list" ? (
+    <View style={{ gap: 5 }}>
+      <View accessibilityRole="tablist" style={styles.viewTabs}>
+        {(["Pitch", "List"] as const).map((option) => (
+          <Pressable
+            key={option}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: view === option }}
+            onPress={() => setView(option)}
+            style={[styles.viewTab, view === option && styles.activeViewTab]}
+          >
+            <Text style={[styles.viewLabel, view === option && styles.activeViewLabel]}>
+              {option}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {view === "List" ? (
         <View style={styles.bench}>
           {[starters, bench].map((group, index) => (
             <View key={index}>
@@ -196,39 +201,139 @@ export function CricketGround({
           ))}
         </View>
       ) : (
-        <View style={styles.board}>
-          <View style={styles.grass}>
-            <View pointerEvents="none" style={styles.boundary} />
-            <View pointerEvents="none" style={styles.wicket}>
-              <View style={styles.crease} />
-              <View style={styles.crease} />
-            </View>
-            <Text accessibilityRole="header" style={styles.title}>
-              {starters.length === 11 ? "Playing XI" : "Starting lineup"}
-            </Text>
-            {roles.map(([role, label]) => {
-              const group = starters.filter((p) => p.role === role);
-              return group.length ? (
-                <View key={role}>
-                  <Text style={styles.role}>{label}</Text>
-                  {tiles(group)}
-                </View>
-              ) : null;
-            })}
-            {other.length ? tiles(other) : null}
-          </View>
-          <View style={styles.bench}>
-            <Text accessibilityRole="header" style={styles.title}>
-              Substitutes
-            </Text>
-            {bench.length ? (
+        <PitchBoard
+          startingSize={starters.length}
+          bench={
+            bench.length ? (
               tiles(bench)
             ) : (
               <Text style={styles.detail}>No substitutes in this squad.</Text>
-            )}
+            )
+          }
+        >
+          {roles.map(([role, label]) => {
+            const group = starters.filter((p) => p.role === role);
+            return group.length ? (
+              <View key={role}>
+                <Text style={styles.role}>{label}</Text>
+                {tiles(group)}
+              </View>
+            ) : null;
+          })}
+          {other.length ? tiles(other) : null}
+        </PitchBoard>
+      )}
+    </View>
+  );
+}
+
+function PitchBoard({
+  startingSize,
+  children,
+  bench,
+}: {
+  startingSize: number;
+  children: ReactNode;
+  bench: ReactNode;
+}) {
+  return (
+    <View style={styles.board}>
+      <View style={styles.grass}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <CricketOutfield />
+        </View>
+        <Text accessibilityRole="header" style={styles.title}>
+          {startingSize === 11 ? "Playing XI" : "Starting lineup"}
+        </Text>
+        {children}
+      </View>
+      <View style={styles.bench}>
+        <Text accessibilityRole="header" style={styles.title}>
+          Substitutes
+        </Text>
+        {bench}
+      </View>
+    </View>
+  );
+}
+
+const placeholderPulse = { from: { opacity: 0.55 }, to: { opacity: 0.9 } };
+
+function PlaceholderRow({ count }: { count: number }) {
+  return (
+    <View style={styles.row}>
+      {Array.from({ length: count }, (_, slot) => (
+        <View key={slot} style={[styles.tile, count >= 5 && styles.fiveAcross]}>
+          <View style={[styles.playerCard, styles.emptyCard]}>
+            <View style={styles.kit} />
+            <Animated.View
+              style={[
+                styles.emptyPlate,
+                {
+                  animationName: placeholderPulse,
+                  animationDuration: 1050,
+                  animationDirection: "alternate",
+                  animationTimingFunction: "ease-in-out",
+                  animationIterationCount: "infinite",
+                },
+              ]}
+            >
+              <View style={styles.nameLine} />
+              <View style={styles.infoLine} />
+            </Animated.View>
           </View>
         </View>
-      )}
+      ))}
+    </View>
+  );
+}
+
+export function LineupPlaceholder({
+  startingSize = 11,
+  squadSize = 15,
+  loadingHeader = false,
+}: {
+  startingSize?: number;
+  squadSize?: number;
+  loadingHeader?: boolean;
+}) {
+  // Reserve one keeper slot, then distribute the remaining silhouettes across the three outfield roles.
+  const outfield = Math.max(0, startingSize - 1);
+  const counts = [
+    Math.min(1, startingSize),
+    ...[0, 1, 2].map(
+      (i) => Math.floor(outfield / 3) + Number(i < outfield % 3),
+    ),
+  ];
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Loading lineup"
+      accessibilityState={{ busy: true }}
+    >
+      {loadingHeader ? (
+        <View style={styles.pendingHeader}>
+          <View style={styles.headerLine} />
+        </View>
+      ) : null}
+      <View style={[styles.viewTabs, styles.pendingTabs]}>
+        <View style={styles.tabSlot} />
+        <View style={styles.tabSlot} />
+      </View>
+      <PitchBoard
+        startingSize={startingSize}
+        bench={<PlaceholderRow count={Math.max(0, squadSize - startingSize)} />}
+      >
+        {counts.map((count, i) =>
+          count > 0 ? (
+            <View key={roles[i][0]}>
+              <Text style={styles.role}>{roles[i][1]}</Text>
+              <PlaceholderRow count={count} />
+            </View>
+          ) : null,
+        )}
+      </PitchBoard>
     </View>
   );
 }
@@ -244,91 +349,149 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   roleLabel: { color: colors.textMuted, fontFamily: fonts.label },
-  board: { borderRadius: 19, overflow: "hidden", backgroundColor: colors.deep },
+  board: {
+    borderRadius: 22,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#507755",
+    backgroundColor: colors.deep,
+  },
   grass: {
-    padding: 10,
-    gap: 8,
-    backgroundColor: "#205F48",
+    paddingHorizontal: 7,
+    paddingVertical: 6,
+    gap: 4,
+    backgroundColor: "#18432F",
     overflow: "hidden",
   },
-  boundary: {
-    position: "absolute",
-    top: "4%",
-    bottom: "3%",
-    left: "1%",
-    right: "1%",
-    borderRadius: 999,
-    backgroundColor: "#296F50",
-    borderWidth: 2,
-    borderColor: "#53906F",
-  },
-  wicket: {
-    position: "absolute",
-    top: "38%",
-    height: "26%",
-    width: "15%",
-    left: "42.5%",
-    backgroundColor: "#8E8454",
-    justifyContent: "space-between",
-    paddingVertical: 8,
-    opacity: 0.7,
-  },
-  crease: { height: 2, backgroundColor: "#F1E9C7" },
-  title: { color: colors.text, fontFamily: fonts.display, fontSize: 23 },
+  title: { color: colors.text, fontFamily: fonts.display, fontSize: 19, textAlign: "center" },
   role: {
+    alignSelf: "center",
+    overflow: "hidden",
+    paddingHorizontal: 8,
+    paddingVertical: 0,
+    borderRadius: 8,
+    backgroundColor: "#143E2B",
     color: "#EDF5DA",
     textAlign: "center",
     fontFamily: fonts.label,
-    fontSize: 11,
-    letterSpacing: 1,
+    fontSize: 10,
+    letterSpacing: 0.8,
     textTransform: "uppercase",
   },
   row: {
     flexDirection: "row",
     justifyContent: "center",
     flexWrap: "wrap",
-    rowGap: 6,
+    rowGap: 3,
   },
   tile: {
     width: "25%",
-    minHeight: 55,
+    minWidth: 48,
     alignItems: "center",
     paddingHorizontal: 2,
-    paddingTop: 4,
+    paddingTop: 2,
   },
+  fiveAcross: { width: "20%" },
   pressed: { opacity: 0.7 },
   kit: {
     alignItems: "center",
     justifyContent: "center",
-    width: 45,
-    height: 36,
+    height: 43,
+    backgroundColor: "#174E38",
   },
-  image: { width: 42, height: 36 },
   kitMark: {
     position: "absolute",
-    color: colors.ink,
+    top: 21,
+    color: "#122820",
     fontFamily: fonts.display,
-    fontSize: 12,
+    fontSize: 11,
   },
   badge: {
     position: "absolute",
-    right: -7,
-    top: -3,
+    right: 3,
+    top: 3,
     backgroundColor: colors.warning,
     color: colors.ink,
-    fontSize: 11,
+    fontSize: 10,
     fontFamily: fonts.label,
     paddingHorizontal: 4,
-    borderRadius: 7,
+    borderRadius: 8,
+  },
+  playerCard: {
+    width: "100%",
+    maxWidth: 94,
+    overflow: "hidden",
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: "#6B9573",
+    backgroundColor: "#174E38",
   },
   name: {
-    maxWidth: "100%",
-    backgroundColor: colors.deep,
-    color: colors.text,
+    textAlign: "center",
+    paddingHorizontal: 3,
+    paddingVertical: 0,
+    backgroundColor: "#F0F3DF",
+    color: colors.ink,
+    fontFamily: fonts.label,
+    fontSize: 13,
+    lineHeight: 17,
+  },
+  infoStrip: {
+    textAlign: "center",
+    backgroundColor: "#0D2D21",
+    color: colors.accent,
+    paddingVertical: 0,
     fontFamily: fonts.label,
     fontSize: 12,
-    paddingHorizontal: 4,
-    borderRadius: 3,
+    lineHeight: 15,
+  },
+  emptyCard: { opacity: 0.67 },
+  pendingHeader: {
+    minHeight: 85,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    backgroundColor: colors.deep,
+    borderRadius: 14,
+  },
+  headerLine: {
+    width: "34%",
+    height: 12,
+    borderRadius: 4,
+    backgroundColor: colors.surface,
+  },
+  viewTabs: {
+    flexDirection: "row",
+    gap: 3,
+    padding: 2,
+    borderRadius: 10,
+    backgroundColor: "#244534",
+    maxWidth: 160,
+    width: "100%",
+  },
+  viewTab: { flex: 1, minHeight: 38, alignItems: "center", justifyContent: "center", borderRadius: 8 },
+  activeViewTab: { backgroundColor: "#102D20" },
+  viewLabel: { color: colors.textMuted, fontFamily: fonts.label, fontSize: 13 },
+  activeViewLabel: { color: colors.accent },
+  pendingTabs: { marginVertical: 5 },
+  tabSlot: { flex: 1, height: 38, borderRadius: 8, backgroundColor: colors.surface },
+  emptyPlate: {
+    height: 32,
+    backgroundColor: "#96C9AD",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  nameLine: {
+    height: 6,
+    width: "72%",
+    borderRadius: 2,
+    backgroundColor: "#6BAA8E",
+  },
+  infoLine: {
+    height: 5,
+    width: "44%",
+    borderRadius: 2,
+    backgroundColor: "#75B299",
   },
   detail: {
     color: "#D9EAD7",
@@ -337,9 +500,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   bench: {
-    padding: 12,
-    gap: 8,
-    borderTopWidth: 2,
-    borderTopColor: colors.accentMuted,
+    padding: 6,
+    gap: 3,
+    backgroundColor: "#123B2B",
+    borderTopWidth: 1,
+    borderTopColor: "#689879",
   },
 });

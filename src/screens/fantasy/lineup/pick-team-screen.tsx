@@ -6,6 +6,7 @@ import { isFantasyId } from "@/features/fantasy/invite-link";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { QueryState } from "@/screens/shared/query-state";
 import { dashboardStyles as shared } from "@/screens/shared/ui";
+import { LineupPlaceholder } from "../cricket-ground";
 import { MatchLineup } from "./match-lineup";
 
 export function PickTeamScreen() {
@@ -24,7 +25,7 @@ export function PickTeamScreen() {
     focused && Boolean(overview.data?.hasEntry),
   );
   return (
-    <ScrollView style={shared.screen} contentContainerStyle={shared.scroll}>
+    <ScrollView style={shared.screen} contentContainerStyle={[shared.scroll, { paddingBottom: 12 }]}>
       {overview.data?.isOpen ? (
         <>
           {points.error ? (
@@ -36,13 +37,14 @@ export function PickTeamScreen() {
           <MatchLineup
             key={`${tournamentId}:${matchId ?? ""}`}
             overview={overview.data}
-            timezone={overview.data.timezone ?? "UTC"}
             focused={focused}
             loadingPoints={points.isLoading}
             matches={points.data?.matches ?? []}
             initialMatch={matchId}
           />
         </>
+      ) : tournamentId && overview.isLoading ? (
+        <LineupPlaceholder loadingHeader />
       ) : (
         <FantasyQueryState
           label="Loading lineup"

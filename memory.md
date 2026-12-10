@@ -334,3 +334,5 @@ The folder refactor accidentally made the browser’s in-memory session adapter 
 Fantasy Home keeps its summary and quick actions visible while loading. Rank, total points, and latest match points pulse independently and crossfade into their values, including when Reduce Motion is enabled. Cached values stay visible during refresh.
 
 My Team renders players from the selected fixture’s saved lineup so roles, kits, and bench positions are available on the first pitch render. Match points are joined by tournament player ID. The header waits for the first schedule page, with match-number fallback for fixtures outside that page.
+
+My Team uses a cricket-ground loading placeholder with blank kit cards and pulsing name and info strips. Once tournament rules arrive, the placeholder uses the configured starter and substitute counts. Loaded pitch cards show a jersey, a light nameplate, and a dark strip for match points, squad price, or team code.
