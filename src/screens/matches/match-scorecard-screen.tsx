@@ -6,6 +6,7 @@ import { theme } from "@/constants/theme";
 import {
   dismissals,
   extras,
+  matchResultLabel,
   oversLabel,
   usePublicScorecard,
 } from "@/features/leagues/scoring";
@@ -59,6 +60,7 @@ function Scorecard({
   const playerName = (id: string) =>
     card?.players.find((player) => player.id === id)?.name ?? "Player";
   const official = card?.official;
+  const resultLabel = official && card ? matchResultLabel(official, card) : undefined;
 
   return (
     <ScrollView
@@ -91,10 +93,7 @@ function Scorecard({
           </Text>
           {official ? (
             <Text style={shared.body}>
-              Official result ·{" "}
-              {official.winnerTeamId
-                ? `${teamName(official.winnerTeamId)} won`
-                : official.outcome.replaceAll("_", " ")}
+              {resultLabel ? `Official result · ${resultLabel}` : "Official result"}
             </Text>
           ) : card.status === "live" ? (
             <Text style={shared.body}>Live</Text>

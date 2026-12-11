@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/api-error";
 import { apiClient, publicApiClient } from "@/lib/api/client";
 import { useAuth } from "@/providers/auth-provider";
-import type { Fixture } from "./schedule";
+import type { Fixture, FixtureResult } from "./schedule";
 import { tournamentPath } from "./match-setup";
 
 export const extras = [
@@ -83,11 +83,9 @@ export type PlayerStats = {
   run_outs: number;
 };
 
-type OfficialResult = {
+type OfficialResult = FixtureResult & {
   revision: number;
   publishedAt: string;
-  outcome: "team_win" | "tie" | "no_result" | "draw";
-  winnerTeamId: string | null;
 };
 
 type ScorecardData = {
@@ -180,4 +178,23 @@ export async function publishMatchResult(path: string, version: number) {
 
 export function oversLabel(balls: number) {
   return `${Math.floor(balls / 6)}.${balls % 6}`;
+}
+
+export function matchResultLabel(result: FixtureResult, { team1, team2 }: Pick<Fixture, "team1" | "team2">) {
+  switch (result.outcome) {
+    case "tie": return "Tied";
+    case "draw": return "Draw";
+    case "no_result": return "No result";
+    case "team_win": {
+      const winner = [team1, team2].find((team) => team.id === result.winnerTeamId);
+      if (!winner) return undefined;
+      if (result.marginRuns) {
+        return `${winner.name} won by ${result.marginRuns} ${result.marginRuns === 1 ? "run" : "runs"}`;
+      }
+      if (result.marginWickets) {
+        return `${winner.name} won by ${result.marginWickets} ${result.marginWickets === 1 ? "wicket" : "wickets"}`;
+      }
+      return `${winner.name} won`;
+    }
+  }
 }

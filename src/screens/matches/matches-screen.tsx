@@ -5,6 +5,7 @@ import {
   type Fixture,
   type ScheduleFilter,
 } from "@/features/leagues/schedule";
+import { matchResultLabel, oversLabel } from "@/features/leagues/scoring";
 import { useSpectatorTournament } from "@/features/leagues/spectator";
 import { QueryState } from "@/screens/shared/query-state";
 import {
@@ -49,7 +50,12 @@ export function MatchesScreen() {
 function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
   const [filter, setFilter] = useState<ScheduleFilter>("all");
   const focused = useIsFocused();
-  const query = usePublicSchedule(tournamentId, filter, focused);
+  const query = usePublicSchedule(
+    tournamentId,
+    filter,
+    focused,
+    filter === "upcoming" ? "asc" : "desc",
+  );
   const timeZone = query.data?.pages[0]?.timezone;
   const dayFormat = new Intl.DateTimeFormat(undefined, {
     dateStyle: "full",
@@ -140,9 +146,22 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
               {day}
             </Text>
             {fixtures.map((match) => {
+              const result = match.officialResult;
+              const resultLabel = result
+                ? matchResultLabel(result, match)
+                : undefined;
+              const scores =
+                result?.outcome === "no_result" ? undefined : result?.innings;
+              const firstScore = scores?.find(
+                (innings) => innings.battingTeamId === match.team1.id,
+              );
+              const secondScore = scores?.find(
+                (innings) => innings.battingTeamId === match.team2.id,
+              );
               const canOpen =
                 match.status === "live" ||
-                (match.status === "completed" && match.hasScorecard);
+                (match.hasScorecard &&
+                  (match.status === "completed" || Boolean(result)));
               const card = (
                 <Card>
                   <View style={styles.match}>
@@ -158,17 +177,25 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
                         </Text>
                       </View>
                       <Text style={styles.teamName}>{match.team1.name}</Text>
+                      {firstScore ? (
+                        <Text style={styles.score}>
+                          {firstScore.runs}/{firstScore.wickets} (
+                          {oversLabel(firstScore.legalBalls)} ov)
+                        </Text>
+                      ) : null}
                     </View>
                     <View style={styles.middle}>
                       <Text style={styles.versus}>v</Text>
-                      <Text
-                        style={[
-                          styles.status,
-                          match.status === "live" && styles.live,
-                        ]}
-                      >
-                        {statuses[match.status]}
-                      </Text>
+                      {!resultLabel ? (
+                        <Text
+                          style={[
+                            styles.status,
+                            match.status === "live" && styles.live,
+                          ]}
+                        >
+                          {statuses[match.status]}
+                        </Text>
+                      ) : null}
                     </View>
                     <View style={styles.team}>
                       <View
@@ -182,8 +209,17 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
                         </Text>
                       </View>
                       <Text style={styles.teamName}>{match.team2.name}</Text>
+                      {secondScore ? (
+                        <Text style={styles.score}>
+                          {secondScore.runs}/{secondScore.wickets} (
+                          {oversLabel(secondScore.legalBalls)} ov)
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
+                  {resultLabel ? (
+                    <Text style={styles.result}>{resultLabel}</Text>
+                  ) : null}
                   <View style={styles.footer}>
                     <Text style={shared.body}>Match {match.matchNumber}</Text>
                     <Text style={styles.date}>
@@ -203,7 +239,7 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
                   asChild
                 >
                   <Pressable
-                    accessibilityLabel={`View scorecard, ${match.team1.name} vs ${match.team2.name}`}
+                    accessibilityLabel={`View scorecard, ${match.team1.name} vs ${match.team2.name}${resultLabel ? `, ${resultLabel}` : ""}`}
                   >
                     {card}
                   </Pressable>
@@ -278,6 +314,19 @@ const styles = StyleSheet.create({
     textTransform: "capitalize",
   },
   live: { color: colors.ink, backgroundColor: colors.accent },
+  score: {
+    fontFamily: fonts.label,
+    color: colors.text,
+    fontSize: 14,
+    textAlign: "center",
+  },
+  result: {
+    fontFamily: fonts.label,
+    color: colors.accent,
+    fontSize: 15,
+    textAlign: "center",
+    marginTop: 10,
+  },
   footer: {
     flexDirection: "row",
     justifyContent: "space-between",
