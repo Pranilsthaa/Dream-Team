@@ -14,6 +14,7 @@ import {
   dashboardStyles as shared,
 } from "@/screens/shared/ui";
 import { Link, useIsFocused } from "expo-router";
+import { ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import {
   Pressable,
@@ -23,6 +24,7 @@ import {
   Text,
   View,
 } from "react-native";
+import Animated, { cubicBezier, useReducedMotion } from "react-native-reanimated";
 
 const filters = {
   all: "All",
@@ -50,6 +52,7 @@ export function MatchesScreen() {
 function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
   const [filter, setFilter] = useState<ScheduleFilter>("all");
   const focused = useIsFocused();
+  const reducedMotion = useReducedMotion();
   const query = usePublicSchedule(
     tournamentId,
     filter,
@@ -163,7 +166,7 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
                 (match.hasScorecard &&
                   (match.status === "completed" || Boolean(result)));
               const card = (
-                <Card>
+                <Card style={canOpen && styles.pressableCard}>
                   <View style={styles.match}>
                     <View style={styles.team}>
                       <View
@@ -226,7 +229,12 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
                       {timeFormat.format(new Date(match.date))}
                     </Text>
                   </View>
-                  <Text style={shared.body}>{match.venue}</Text>
+                  <View style={styles.venueRow}>
+                    <Text style={[shared.body, styles.venue]}>{match.venue}</Text>
+                    {canOpen ? (
+                      <ChevronRight size={16} color={colors.textMuted} />
+                    ) : null}
+                  </View>
                 </Card>
               );
               return canOpen ? (
@@ -240,8 +248,24 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
                 >
                   <Pressable
                     accessibilityLabel={`View scorecard, ${match.team1.name} vs ${match.team2.name}${resultLabel ? `, ${resultLabel}` : ""}`}
+                    pressRetentionOffset={16}
+                    style={styles.cardPressTarget}
                   >
-                    {card}
+                    {({ pressed }) => (
+                      <>
+                        <View pointerEvents="none" style={styles.cardBase} />
+                        <Animated.View
+                          style={{
+                            transform: [{ translateY: pressed ? 3 : 0 }],
+                            transitionProperty: "transform",
+                            transitionDuration: reducedMotion ? 0 : theme.motion.pressDuration,
+                            transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
+                          }}
+                        >
+                          {card}
+                        </Animated.View>
+                      </>
+                    )}
                   </Pressable>
                 </Link>
               ) : (
@@ -284,6 +308,17 @@ const styles = StyleSheet.create({
   chipLabel: { fontFamily: fonts.label, fontSize: 14, color: colors.textMuted },
   ink: { color: colors.ink },
   list: { gap: 12 },
+  cardPressTarget: { paddingBottom: 3 },
+  cardBase: {
+    position: "absolute",
+    top: 3,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderRadius: 16,
+    backgroundColor: colors.border,
+  },
+  pressableCard: { borderBottomWidth: 2 },
   match: { flexDirection: "row", alignItems: "center", gap: 8 },
   team: { flex: 1, alignItems: "center", gap: 6 },
   teamBadge: {
@@ -345,4 +380,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: "right",
   },
+  venueRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  venue: { flex: 1 },
 });

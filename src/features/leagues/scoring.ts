@@ -76,6 +76,7 @@ export type PlayerStats = {
   fours: number;
   sixes: number;
   balls_bowled: number;
+  maidens?: number;
   runs_conceded: number;
   wickets: number;
   catches: number;
