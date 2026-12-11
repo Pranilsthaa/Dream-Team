@@ -50,7 +50,10 @@ import { LeagueForm } from "@/screens/leagues/league-form";
 import { QueryState } from "@/screens/shared/query-state";
 import { dashboardStyles as shared } from "@/screens/shared/ui";
 
-import { FixtureSetup, type FixtureEditor } from "@/screens/management/schedule/fixture-setup";
+import {
+  FixtureSetup,
+  type FixtureEditor,
+} from "@/screens/management/schedule/fixture-setup";
 import {
   ChecklistRow,
   EmptyCard,
@@ -121,10 +124,6 @@ export function openScoreMatch(tournament: Tournament, fixture: Fixture) {
       leagueId: tournament.leagueId,
       tournamentId: tournament.id,
       fixtureId: fixture.id,
-      teamA: fixture.team1.id,
-      teamAName: fixture.team1.name,
-      teamB: fixture.team2.id,
-      teamBName: fixture.team2.name,
     },
   });
 }
@@ -496,7 +495,8 @@ function LeagueTabsLayout({
               name={route}
               options={{
                 title: label,
-                tabBarAccessibilityLabel: route === "fantasy" ? "Fantasy setup" : label,
+                tabBarAccessibilityLabel:
+                  route === "fantasy" ? "Fantasy setup" : label,
                 tabBarIcon: ({ color }) => {
                   const tint =
                     typeof color === "string" ? color : theme.colors.textMuted;

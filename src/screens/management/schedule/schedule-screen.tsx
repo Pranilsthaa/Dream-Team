@@ -6,12 +6,6 @@ import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
 import { tournamentPath } from "@/features/leagues/match-setup";
 import { useStaffSchedule } from "@/features/leagues/schedule";
-import { QueryState } from "@/screens/shared/query-state";
-import {
-  Card,
-  LeagueChips,
-  dashboardStyles as shared,
-} from "@/screens/shared/ui";
 import {
   MatchCentreTabScroll,
   createStatusAction,
@@ -23,6 +17,12 @@ import {
   fixtureStatusTone,
   formatFixtureDateTime,
 } from "@/screens/management/match-centre-ui";
+import { QueryState } from "@/screens/shared/query-state";
+import {
+  Card,
+  LeagueChips,
+  dashboardStyles as shared,
+} from "@/screens/shared/ui";
 
 import { FixtureAction } from "./fixture-action";
 
@@ -37,10 +37,22 @@ const filters = [
 export function ScheduleScreen() {
   const { tournament } = useMatchCentre();
   const [filter, setFilter] = useState("all");
-  return <TournamentSchedule key={tournament?.id} filter={filter} setFilter={setFilter} />;
+  return (
+    <TournamentSchedule
+      key={tournament?.id}
+      filter={filter}
+      setFilter={setFilter}
+    />
+  );
 }
 
-function TournamentSchedule({ filter, setFilter }: { filter: string; setFilter: (filter: string) => void }) {
+function TournamentSchedule({
+  filter,
+  setFilter,
+}: {
+  filter: string;
+  setFilter: (filter: string) => void;
+}) {
   const { league, tournament, canManage, wide, openEditor } = useMatchCentre();
   const scheduleQuery = useStaffSchedule(league.id, tournament?.id ?? "");
 
@@ -145,7 +157,9 @@ function TournamentSchedule({ filter, setFilter }: { filter: string; setFilter: 
                 return (
                   <Card key={fixture.id} style={styles.fixture}>
                     <View style={styles.fixtureHeader}>
-                      <Text style={shared.body}>Match {fixture.matchNumber}</Text>
+                      <Text style={shared.body}>
+                        Match {fixture.matchNumber}
+                      </Text>
                       <StatusPill
                         label={fixture.status}
                         tone={fixtureStatusTone(fixture.status)}
@@ -157,12 +171,23 @@ function TournamentSchedule({ filter, setFilter }: { filter: string; setFilter: 
                     <View style={styles.row}>
                       <CalendarDays size={16} color={theme.colors.textMuted} />
                       <Text style={shared.body}>
-                        {formatFixtureDateTime(fixture.date, schedule?.timezone)}
+                        {formatFixtureDateTime(
+                          fixture.date,
+                          schedule?.timezone,
+                        )}
                       </Text>
                     </View>
                     <Text style={shared.body}>{fixture.venue}</Text>
-                    {published ? <FixtureAction tournament={activeTournament} fixture={fixture} canEditSchedule={canEditSchedule} /> : null}
-                    {canEditSchedule && fixture.status === "upcoming" && fixture.hasScorecard !== true ? (
+                    {published ? (
+                      <FixtureAction
+                        tournament={activeTournament}
+                        fixture={fixture}
+                        canEditSchedule={canEditSchedule}
+                      />
+                    ) : null}
+                    {canEditSchedule &&
+                    fixture.status === "upcoming" &&
+                    fixture.hasScorecard !== true ? (
                       <ActionButton
                         variant="secondary"
                         onPress={() => openEditor({ kind: "fixture", fixture })}

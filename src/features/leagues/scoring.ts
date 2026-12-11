@@ -89,7 +89,7 @@ type OfficialResult = FixtureResult & {
   publishedAt: string;
 };
 
-type ScorecardData = {
+export type ScorecardData = Pick<Fixture, "team1" | "team2"> & {
   fixtureId: string;
   overs: number;
   status: Fixture["status"];
@@ -103,10 +103,8 @@ export type StaffScorecard = ScorecardData & {
   correcting: boolean;
 };
 
-type PublicScorecard = ScorecardData & Pick<Fixture, "team1" | "team2">;
-
 export function usePublicScorecard(tournamentId: string, fixtureId: string, focused: boolean) {
-  return useQuery<PublicScorecard | null>({
+  return useQuery<ScorecardData | null>({
     queryKey: ["public-scorecard", tournamentId, fixtureId],
     enabled: focused,
     staleTime: 0,
@@ -116,7 +114,7 @@ export function usePublicScorecard(tournamentId: string, fixtureId: string, focu
     },
     queryFn: async ({ signal }) => {
       try {
-        const { data } = await publicApiClient.get<PublicScorecard>(
+        const { data } = await publicApiClient.get<ScorecardData>(
           `/tournaments/${tournamentId}/fixtures/${fixtureId}/scorecard`,
           { signal },
         );

@@ -7,12 +7,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
-import { useLeagues } from "@/features/leagues/hooks";
-import { useAuth } from "@/providers/auth-provider";
 import { theme } from "@/constants/theme";
+import { useLeagues } from "@/features/leagues/hooks";
 import {
   dismissals,
   extras,
+  matchResultLabel,
   oversLabel,
   publishMatchResult,
   recordScoringAction,
@@ -20,11 +20,15 @@ import {
   useStaffScorecard,
   type Innings,
   type ScoringAction,
-  type StaffScorecard,
 } from "@/features/leagues/scoring";
-import { saveSimulation, type Simulation } from "@/features/leagues/scoring-simulation";
+import {
+  saveSimulation,
+  type Simulation,
+} from "@/features/leagues/scoring-simulation";
 import { ApiError } from "@/lib/api/api-error";
+import { useAuth } from "@/providers/auth-provider";
 import { QueryState } from "@/screens/shared/query-state";
+import { ScorecardDetails } from "@/screens/shared/scorecard-details";
 import {
   Card,
   LeagueChips,
@@ -38,10 +42,6 @@ type Params = {
   leagueId?: string;
   tournamentId?: string;
   fixtureId?: string;
-  teamA?: string;
-  teamAName?: string;
-  teamB?: string;
-  teamBName?: string;
 };
 
 const titles: Record<ScoringEditor, string> = {
@@ -99,10 +99,14 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   const query = useStaffScorecard(path);
   const leagues = useLeagues();
   const { session } = useAuth();
-  const league = leagues.data?.pages.flatMap((page) => page.data)
+  const league = leagues.data?.pages
+    .flatMap((page) => page.data)
     .find((item) => item.id === params.leagueId);
-  const canPublish = Boolean(league && !leagues.error &&
-    (league.ownerId === session.user?.id || league.viewerRole === "admin"));
+  const canPublish = Boolean(
+    league &&
+    !leagues.error &&
+    (league.ownerId === session.user?.id || league.viewerRole === "admin"),
+  );
   const [publishVersion, setPublishVersion] = useState<number | null>(null);
   const [publishing, setPublishing] = useState(false);
   const client = useQueryClient();
@@ -202,7 +206,14 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   }
 
   async function syncSimulation(plan: Simulation) {
-    if (!card || blocked || inFlight.current || plan.version !== card.version || !plan.actions.length) return;
+    if (
+      !card ||
+      blocked ||
+      inFlight.current ||
+      plan.version !== card.version ||
+      !plan.actions.length
+    )
+      return;
     inFlight.current = true;
     setBusy(true);
     setSyncing(true);
@@ -214,15 +225,23 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       setNeedsReview(!refreshed);
       setNotice(
         `Simulation synced. ${plan.actions.length} actions saved.` +
-        (refreshed ? "" : " Refresh and review the scorecard before scoring again."),
+          (refreshed
+            ? ""
+            : " Refresh and review the scorecard before scoring again."),
       );
     } catch (error) {
       setNeedsReview(true);
       const refreshed = await reload(plan.version);
-      const message = error instanceof Error ? error.message : "Simulation sync failed.";
-      setNotice(`${message} ${refreshed ? "Review the scorecard before continuing." : "Refresh and review the scorecard before continuing."}`);
+      const message =
+        error instanceof Error ? error.message : "Simulation sync failed.";
+      setNotice(
+        `${message} ${refreshed ? "Review the scorecard before continuing." : "Refresh and review the scorecard before continuing."}`,
+      );
     } finally {
-      void client.invalidateQueries({ queryKey: ["staff-schedule"], refetchType: "none" });
+      void client.invalidateQueries({
+        queryKey: ["staff-schedule"],
+        refetchType: "none",
+      });
       setSimulationOpen(false);
       inFlight.current = false;
       setBusy(false);
@@ -231,7 +250,14 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   }
 
   async function publish() {
-    if (!card || !canPublish || blocked || inFlight.current || publishVersion !== card.version) return;
+    if (
+      !card ||
+      !canPublish ||
+      blocked ||
+      inFlight.current ||
+      publishVersion !== card.version
+    )
+      return;
     inFlight.current = true;
     setBusy(true);
     setPublishing(true);
@@ -241,18 +267,32 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       setMinimumVersion(result.version);
       const refreshed = await reload(result.version);
       setNeedsReview(!refreshed);
-      setNotice(refreshed ? "Official result published." : "Result published. Refresh the scorecard to see it.");
+      setNotice(
+        refreshed
+          ? "Official result published."
+          : "Result published. Refresh the scorecard to see it.",
+      );
       if (refreshed) setView("card");
     } catch (error) {
       setNeedsReview(true);
-      if (error instanceof ApiError && error.status === 403) void leagues.refetch();
+      if (error instanceof ApiError && error.status === 403)
+        void leagues.refetch();
       const refreshed = await reload(card.version);
-      const message = error instanceof Error ? error.message : "Could not confirm publication.";
-      setNotice(`${message} ${refreshed ? "Review the scorecard before continuing." : "Refresh the scorecard before continuing."}`);
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not confirm publication.";
+      setNotice(
+        `${message} ${refreshed ? "Review the scorecard before continuing." : "Refresh the scorecard before continuing."}`,
+      );
     } finally {
       void client.invalidateQueries({ queryKey: ["staff-schedule"] });
-      void client.invalidateQueries({ queryKey: ["public-schedule", params.tournamentId] });
-      void client.invalidateQueries({ queryKey: ["standings", params.tournamentId] });
+      void client.invalidateQueries({
+        queryKey: ["public-schedule", params.tournamentId],
+      });
+      void client.invalidateQueries({
+        queryKey: ["standings", params.tournamentId],
+      });
       setPublishVersion(null);
       setPublishing(false);
       inFlight.current = false;
@@ -294,19 +334,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
     );
   }
 
-  const teams = [...new Set(card.players.map(({ teamId }) => teamId))].map(
-    (id, index) => ({
-      id,
-      name:
-        (id === params.teamA &&
-          typeof params.teamAName === "string" &&
-          params.teamAName) ||
-        (id === params.teamB &&
-          typeof params.teamBName === "string" &&
-          params.teamBName) ||
-        `Team ${index + 1}`,
-    }),
-  );
+  const teams = [card.team1, card.team2];
   const teamName = (id: string) =>
     teams.find((item) => item.id === id)?.name ?? "Team";
   const playerName = (id: string | null) =>
@@ -314,16 +342,19 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   const innings = card.innings.at(-1);
   const matchFinished = Boolean(innings?.closed && innings.number === 2);
   const editable = card.status === "live" || card.correcting;
-  const waitingForPublication = matchFinished && editable && (!card.official || card.correcting);
-  const publishOpen = publishVersion !== null && (publishing || (
-    canPublish && waitingForPublication && publishVersion === card.version
-  ));
+  const waitingForPublication =
+    matchFinished && editable && (!card.official || card.correcting);
+  const publishOpen =
+    publishVersion !== null &&
+    (publishing ||
+      (canPublish && waitingForPublication && publishVersion === card.version));
   const nextEditor = nextScoringStep(innings);
   const open = (kind: ScoringEditor) => {
     setFormError("");
     setDraft({ editor: kind, version: card.version });
   };
   const title = card.status === "live" ? "Live scoring" : "Scorecard";
+  const resultLabel = card.official && matchResultLabel(card.official, card);
   const canAcknowledge =
     needsReview && !query.error && card.version >= minimumVersion;
 
@@ -338,17 +369,25 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
         </Text>
       </View>
       {card.status === "live" ? (
-        <Text accessibilityRole="header" style={styles.title} onPress={() => {
-          if (blocked || inFlight.current || editor) return;
-          simulationTaps.current += 1;
-          if (simulationTaps.current === 8) {
-            simulationTaps.current = 0;
-            setSimulationOpen(true);
-          }
-        }}>
+        <Text
+          accessibilityRole="header"
+          style={styles.title}
+          onPress={() => {
+            if (blocked || inFlight.current || editor) return;
+            simulationTaps.current += 1;
+            if (simulationTaps.current === 8) {
+              simulationTaps.current = 0;
+              setSimulationOpen(true);
+            }
+          }}
+        >
           {title}
         </Text>
-      ) : <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
+      ) : (
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+      )}
       <Text style={shared.body}>
         {teams.map((team) => team.name).join(" v ")} · {card.overs} overs per
         side
@@ -383,18 +422,43 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       ) : null}
       {waitingForPublication ? (
         <>
-          <Text style={styles.label}>Both innings complete · result awaiting publication</Text>
+          <Text style={styles.label}>
+            Both innings complete · result awaiting publication
+          </Text>
           {canPublish ? (
-            <ActionButton disabled={blocked} onPress={() => setPublishVersion(card.version)}>
+            <ActionButton
+              disabled={blocked}
+              onPress={() => setPublishVersion(card.version)}
+            >
               Publish result
             </ActionButton>
           ) : (
-            <Text style={shared.body}>A league owner or admin can publish the official result.</Text>
+            <Text style={shared.body}>
+              A league owner or admin can publish the official result.
+            </Text>
           )}
         </>
       ) : null}
       {view === "card" ? (
-        <Scorecard card={card} teamName={teamName} playerName={playerName} />
+        innings ? (
+          <>
+            {card.official ? (
+              <Text style={styles.label}>
+                Official result
+                {resultLabel ? ` · ${resultLabel}` : ""}
+              </Text>
+            ) : null}
+            <ScorecardDetails
+              card={card}
+              defaultInnings="first"
+              finished={!editable}
+              showFielding
+              deliveryLimit={12}
+            />
+          </>
+        ) : (
+          <QueryState empty="The scorecard will populate when an innings starts." />
+        )
       ) : (
         <>
           {innings ? (
@@ -492,7 +556,11 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
         description="Publish the scorecard and player stats, and mark the fixture complete."
       >
         {publishOpen ? (
-          <ActionButton loading={publishing} disabled={blocked} onPress={() => void publish()}>
+          <ActionButton
+            loading={publishing}
+            disabled={blocked}
+            onPress={() => void publish()}
+          >
             Confirm publication
           </ActionButton>
         ) : null}
@@ -643,91 +711,6 @@ function RecentDeliveries({
             </Text>
           ))}
       </Card>
-    </>
-  );
-}
-
-function Scorecard({
-  card,
-  teamName,
-  playerName,
-}: {
-  card: StaffScorecard;
-  teamName: (id: string) => string;
-  playerName: (id: string | null) => string;
-}) {
-  const [selected, select] = useState("1");
-  const innings =
-    card.innings.find((item) => String(item.number) === selected) ??
-    card.innings[0];
-  if (!innings)
-    return (
-      <QueryState empty="The scorecard will populate when an innings starts." />
-    );
-  const batting = card.players.filter(
-    (player) => player.teamId === innings.battingTeamId,
-  );
-  const bowling = card.players.filter(
-    (player) => player.teamId === innings.bowlingTeamId,
-  );
-  const fielders = bowling.filter(
-    (player) => player.catches || player.stumpings || player.run_outs,
-  );
-  const result = card.official;
-  return (
-    <>
-      {result ? (
-        <Text style={styles.label}>
-          Official result ·{" "}
-          {result.winnerTeamId
-            ? `${teamName(result.winnerTeamId)} won`
-            : result.outcome.replaceAll("_", " ")}
-        </Text>
-      ) : null}
-      <LeagueChips
-        items={card.innings.map((item) => ({
-          id: String(item.number),
-          name: `Innings ${item.number}`,
-        }))}
-        selected={String(innings.number)}
-        onSelect={select}
-      />
-      <InningsSummary innings={innings} teamName={teamName} />
-      <Card style={styles.card}>
-        <Text style={shared.cardTitle}>Batting</Text>
-        <Text style={styles.label}>Runs (balls) · 4s · 6s</Text>
-        {batting.map((player) => (
-          <Text key={player.id} style={shared.body}>
-            {player.name} ·{" "}
-            {innings.usedBatters.includes(player.id)
-              ? `${player.runs} (${player.balls_faced}) · ${player.fours} · ${player.sixes}`
-              : "Yet to bat"}
-          </Text>
-        ))}
-      </Card>
-      <Card style={styles.card}>
-        <Text style={shared.cardTitle}>Bowling</Text>
-        <Text style={styles.label}>Overs · Runs · Wickets</Text>
-        {bowling.map((player) => (
-          <Text key={player.id} style={shared.body}>
-            {player.name} · {oversLabel(player.balls_bowled)} ·{" "}
-            {player.runs_conceded} · {player.wickets}
-          </Text>
-        ))}
-      </Card>
-      {fielders.length ? (
-        <Card style={styles.card}>
-          <Text style={shared.cardTitle}>Fielding</Text>
-          <Text style={styles.label}>Catches · Stumpings · Run-outs</Text>
-          {fielders.map((player) => (
-            <Text key={player.id} style={shared.body}>
-              {player.name} · {player.catches} · {player.stumpings} ·{" "}
-              {player.run_outs}
-            </Text>
-          ))}
-        </Card>
-      ) : null}
-      <RecentDeliveries innings={innings} playerName={playerName} />
     </>
   );
 }
