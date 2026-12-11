@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api/client";
+import { recordScoringBatch } from "./scoring";
 import type { Innings, ScoringAction, StaffScorecard } from "./scoring";
 
 export type Simulation = {
@@ -100,12 +100,5 @@ function swapStrike(innings: Innings) {
 }
 
 export async function saveSimulation(path: string, simulation: Simulation) {
-  const actions = simulation.actions.map((action) =>
-    action.kind === "deliveries" ? { kind: "ball", ...action.delivery } : action,
-  );
-  const { data } = await apiClient.post<{ version: number }>(`${path}/actions/bulk`, {
-    version: simulation.version,
-    actions,
-  });
-  return data.version;
+  return recordScoringBatch(path, simulation.version, simulation.actions);
 }

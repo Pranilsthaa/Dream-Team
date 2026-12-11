@@ -61,6 +61,7 @@ export type Innings = {
   wickets: number;
   extras: number;
   legalBalls: number;
+  overRunsConceded?: number;
   freeHit: boolean;
   closed: boolean;
   usedBatters: string[];
@@ -75,8 +76,12 @@ export type PlayerStats = {
   balls_faced: number;
   fours: number;
   sixes: number;
+  dismissed?: number;
   balls_bowled: number;
   maidens?: number;
+  dots_bowled?: number;
+  wides?: number;
+  no_balls?: number;
   runs_conceded: number;
   wickets: number;
   catches: number;
@@ -164,6 +169,22 @@ export async function recordScoringAction(path: string, version: number, action:
   const body = { ...(action.kind === "deliveries" ? action.delivery : selection), version };
   const method = kind === "batter" || kind === "bowler" ? "put" : "post";
   const { data } = await apiClient.request<{ version: number }>({ url: `${path}/${kind}`, method, data: body });
+  return data.version;
+}
+
+export async function recordScoringBatch(
+  path: string,
+  version: number,
+  actions: readonly Exclude<ScoringAction, { kind: "undo" }>[],
+  allowReplay = false,
+) {
+  const { data } = await apiClient.post<{ version: number }>(`${path}/actions/bulk`, {
+    version,
+    actions: actions.map((action) =>
+      action.kind === "deliveries" ? { kind: "ball", ...action.delivery } : action,
+    ),
+    ...(allowReplay ? { allowReplay: true } : {}),
+  });
   return data.version;
 }
 

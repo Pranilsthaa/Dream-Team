@@ -1,7 +1,8 @@
+import SegmentedControl from "@expo/ui/community/segmented-control";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, CircleDot } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -9,6 +10,8 @@ import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
 import { useLeagues } from "@/features/leagues/hooks";
+import { replayOfflineScoring } from "@/features/leagues/offline-scorecard";
+import { useOfflineScoringDraft } from "@/features/leagues/offline-scoring-storage";
 import {
   dismissals,
   extras,
@@ -25,6 +28,7 @@ import {
   saveSimulation,
   type Simulation,
 } from "@/features/leagues/scoring-simulation";
+import { syncOfflineScoring } from "@/features/leagues/sync-offline-scoring";
 import { ApiError } from "@/lib/api/api-error";
 import { useAuth } from "@/providers/auth-provider";
 import { QueryState } from "@/screens/shared/query-state";
@@ -96,9 +100,13 @@ export function LiveScoringScreen() {
 }
 
 function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
-  const query = useStaffScorecard(path);
-  const leagues = useLeagues();
   const { session } = useAuth();
+  const offline = useOfflineScoringDraft(
+    session.user ? `${session.user.id}:${path}` : null,
+  );
+  const offlineDraft = offline.draft;
+  const query = useStaffScorecard(path, !offlineDraft);
+  const leagues = useLeagues();
   const league = leagues.data?.pages
     .flatMap((page) => page.data)
     .find((item) => item.id === params.leagueId);
@@ -114,6 +122,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   const simulationTaps = useRef(0);
   const [simulationOpen, setSimulationOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
 
   const [minimumVersion, setMinimumVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -136,16 +145,22 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
     networkMode: "always",
     retry: false,
   });
-  const card = query.data;
+  const localCard = useMemo(
+    () =>
+      offlineDraft &&
+      replayOfflineScoring(offlineDraft.base, offlineDraft.actions),
+    [offlineDraft],
+  );
+  const card = localCard ?? query.data;
   const editor =
     draft?.version === card?.version ? (draft?.editor ?? null) : null;
   const canWrite = Boolean(
     card &&
     (card.status === "live" || card.correcting) &&
-    !query.error &&
-    !needsReview,
+    (offlineDraft ? !offlineDraft.pendingCount : !query.error && !needsReview),
   );
-  const blocked = busy || query.isFetching || !canWrite;
+  const blocked =
+    !offline.ready || busy || (!offlineDraft && query.isFetching) || !canWrite;
 
   async function reload(expected = minimumVersion) {
     const refreshed = await query.refetch();
@@ -163,6 +178,25 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
     setFormError("");
     setNotice("");
     try {
+      if (offlineDraft) {
+        try {
+          const actions =
+            action.kind === "undo"
+              ? offlineDraft.actions.slice(0, -1)
+              : [...offlineDraft.actions, action];
+          replayOfflineScoring(offlineDraft.base, actions);
+          offline.save({ ...offlineDraft, actions });
+          setDraft(null);
+        } catch (error) {
+          const message =
+            error instanceof Error
+              ? error.message
+              : "Could not save this action offline.";
+          if (editor) setFormError(message);
+          else setNotice(message);
+        }
+        return;
+      }
       let savedVersion: number;
       try {
         savedVersion = await mutation.mutateAsync({
@@ -205,9 +239,108 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
     }
   }
 
+  async function changeScoringMode(value: string) {
+    if (!card || busy || inFlight.current || editor) return;
+    setNotice("");
+    if (value === "Offline" && !offlineDraft) {
+      try {
+        if (needsReview) {
+          setNotice(
+            "Review the online scorecard before starting an offline draft.",
+          );
+          return;
+        }
+        offline.save({ base: card, actions: [], pendingCount: 0 });
+      } catch (error) {
+        setNotice(
+          error instanceof Error
+            ? error.message
+            : "Could not start offline scoring.",
+        );
+      }
+    }
+    if (value !== "Online" || !offlineDraft) return;
+    if (offlineDraft.actions.length) {
+      setNotice("Sync or discard the queued actions before switching online.");
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      if (await reload(offlineDraft.base.version)) offline.save(null);
+      else
+        setNotice("Connect to refresh the scorecard before switching online.");
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Could not switch online.",
+      );
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function syncDraft() {
+    if (!offlineDraft?.actions.length || busy || inFlight.current || editor)
+      return;
+    inFlight.current = true;
+    setBusy(true);
+    setSyncing(true);
+    setNotice("");
+    try {
+      const version = await syncOfflineScoring(
+        path,
+        offlineDraft,
+        offline.save,
+      );
+      setMinimumVersion(version);
+      const latest = await query.refetch();
+      if (latest.isSuccess && latest.data && latest.data.version >= version) {
+        offline.save({ base: latest.data, actions: [], pendingCount: 0 });
+      }
+      setNotice("Offline actions synced.");
+      void client.invalidateQueries({
+        queryKey: ["staff-schedule"],
+        refetchType: "none",
+      });
+    } catch (error) {
+      setNotice(
+        error instanceof ApiError && error.status === 409
+          ? "The online scorecard changed. Any remaining actions are still on this device."
+          : error instanceof Error
+            ? error.message
+            : "Could not sync offline actions. Try again.",
+      );
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+      setSyncing(false);
+    }
+  }
+
+  function discardDraft() {
+    if (!offlineDraft || inFlight.current) return;
+    try {
+      offline.save(null);
+      setDraft(null);
+      setDiscardOpen(false);
+      setNeedsReview(true);
+      setNotice(
+        "Offline draft discarded. Review the refreshed online scorecard.",
+      );
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Could not discard the offline draft.",
+      );
+    }
+  }
+
   async function syncSimulation(plan: Simulation) {
     if (
       !card ||
+      offlineDraft ||
       blocked ||
       inFlight.current ||
       plan.version !== card.version ||
@@ -252,6 +385,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   async function publish() {
     if (
       !card ||
+      offlineDraft ||
       !canPublish ||
       blocked ||
       inFlight.current ||
@@ -343,7 +477,10 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   const matchFinished = Boolean(innings?.closed && innings.number === 2);
   const editable = card.status === "live" || card.correcting;
   const waitingForPublication =
-    matchFinished && editable && (!card.official || card.correcting);
+    !offlineDraft &&
+    matchFinished &&
+    editable &&
+    (!card.official || card.correcting);
   const publishOpen =
     publishVersion !== null &&
     (publishing ||
@@ -356,7 +493,10 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
   const title = card.status === "live" ? "Live scoring" : "Scorecard";
   const resultLabel = card.official && matchResultLabel(card.official, card);
   const canAcknowledge =
-    needsReview && !query.error && card.version >= minimumVersion;
+    !offlineDraft &&
+    needsReview &&
+    !query.error &&
+    card.version >= minimumVersion;
 
   return (
     <>
@@ -373,7 +513,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
           accessibilityRole="header"
           style={styles.title}
           onPress={() => {
-            if (blocked || inFlight.current || editor) return;
+            if (offlineDraft || blocked || inFlight.current || editor) return;
             simulationTaps.current += 1;
             if (simulationTaps.current === 8) {
               simulationTaps.current = 0;
@@ -392,6 +532,57 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
         {teams.map((team) => team.name).join(" v ")} · {card.overs} overs per
         side
       </Text>
+      {editable || offlineDraft ? (
+        <>
+          <Text style={styles.label}>Scoring mode</Text>
+          <SegmentedControl
+            accessibilityLabel="Scoring mode"
+            appearance="dark"
+            values={["Online", "Offline"]}
+            selectedIndex={offlineDraft ? 1 : 0}
+            enabled={
+              offline.available &&
+              !busy &&
+              !editor &&
+              (!query.isFetching || !!offlineDraft)
+            }
+            onValueChange={(value) => void changeScoringMode(value)}
+            style={styles.modePicker}
+          />
+        </>
+      ) : null}
+      {offlineDraft ? (
+        <Card style={styles.card}>
+          <Text style={shared.body}>
+            {offlineDraft.actions.length
+              ? `${offlineDraft.actions.length} unsynced ${offlineDraft.actions.length === 1 ? "action" : "actions"} on this device`
+              : "New actions are saved on this device."}
+          </Text>
+          {offlineDraft.pendingCount > 0 && !syncing ? (
+            <Text style={shared.body}>
+              Retry sync to confirm the previous upload before scoring again.
+            </Text>
+          ) : null}
+          {offlineDraft.actions.length ? (
+            <>
+              <ActionButton
+                disabled={busy || !!editor}
+                loading={syncing}
+                onPress={() => void syncDraft()}
+              >
+                Sync offline actions
+              </ActionButton>
+              <ActionButton
+                variant="secondary"
+                disabled={busy || !!editor}
+                onPress={() => setDiscardOpen(true)}
+              >
+                Discard offline draft
+              </ActionButton>
+            </>
+          ) : null}
+        </Card>
+      ) : null}
       <LeagueChips
         items={[
           { id: "live", name: "Match" },
@@ -400,7 +591,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
         selected={view}
         onSelect={setView}
       />
-      {query.error ? (
+      {!offlineDraft && query.error ? (
         <QueryState error={query.error} retry={() => void refresh()} />
       ) : null}
       {notice ? (
@@ -528,7 +719,10 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
               </ActionButton>
             </>
           ) : null}
-          {editable && card.innings.length > 0 ? (
+          {editable &&
+          (offlineDraft
+            ? offlineDraft.actions.length > 0
+            : card.innings.length > 0) ? (
             <ActionButton
               variant="secondary"
               disabled={blocked}
@@ -542,13 +736,25 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
           ) : null}
         </>
       )}
-      <ActionButton
-        variant="secondary"
-        disabled={busy || query.isFetching}
-        onPress={() => void refresh()}
+      {!offlineDraft ? (
+        <ActionButton
+          variant="secondary"
+          disabled={busy || query.isFetching}
+          onPress={() => void refresh()}
+        >
+          Refresh scorecard
+        </ActionButton>
+      ) : null}
+      <BottomSheet
+        open={discardOpen}
+        onClose={() => setDiscardOpen(false)}
+        title="Discard offline draft"
+        description="This removes queued actions from this device. Actions already received by the server remain on the scorecard."
       >
-        Refresh scorecard
-      </ActionButton>
+        <ActionButton variant="danger" onPress={discardDraft}>
+          Discard draft
+        </ActionButton>
+      </BottomSheet>
       <BottomSheet
         open={publishOpen}
         onClose={() => setPublishVersion(null)}
@@ -586,7 +792,9 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
         title={editor ? titles[editor] : ""}
         description={
           editor === "undo"
-            ? "Reverse the latest saved scoring action, including a delivery or player selection."
+            ? offlineDraft
+              ? "Remove the latest unsynced scoring action from this device."
+              : "Reverse the latest saved scoring action, including a delivery or player selection."
             : undefined
         }
       >
@@ -716,6 +924,7 @@ function RecentDeliveries({
 }
 
 const styles = StyleSheet.create({
+  modePicker: { minHeight: 44 },
   page: { width: "100%", maxWidth: 640, alignSelf: "center" },
   content: { gap: 12 },
   back: {
