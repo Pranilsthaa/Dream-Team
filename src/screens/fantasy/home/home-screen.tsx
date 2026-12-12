@@ -25,19 +25,28 @@ import {
   useFantasyStandings,
 } from "@/features/fantasy/hooks";
 import type { FantasyOverview } from "@/features/fantasy/types";
+import { useSpectatorSelection } from "@/features/leagues/spectator-selection";
 import { useSpectatorTournament } from "@/features/leagues/spectator";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { FantasyLeaguesSection } from "@/screens/fantasy/groups/fantasy-leagues-section";
 import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
+import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
+import { TournamentStart } from "@/screens/shared/tournament-picker";
 import {
-  Card,
-  SectionHeading,
-  dashboardStyles as shared,
-} from "@/screens/shared/ui";
-import { ArrowLeftRight, Shield, Shirt } from "lucide-react-native";
+  ArrowLeftRight,
+  ChevronRight,
+  Shield,
+  Shirt,
+  BookOpen,
+} from "lucide-react-native";
+
+function openSchedule() {
+  useSpectatorSelection.getState().setFilter("all");
+  router.navigate("/matches");
+}
 
 export function HomeScreen() {
-  const { tournament, query } = useSpectatorTournament();
+  const { tournament } = useSpectatorTournament();
   return (
     <View style={shared.screen}>
       {tournament ? (
@@ -48,24 +57,7 @@ export function HomeScreen() {
           timezone={tournament.timezone}
         />
       ) : (
-        <ScrollView contentContainerStyle={[shared.scroll, styles.content]}>
-          <SectionHeading>Fantasy</SectionHeading>
-          {query.isLoading ? (
-            <TournamentSummary />
-          ) : (
-            <FantasyQueryState
-              label="Loading fantasy dashboard"
-              paused={!query.data && query.isPaused}
-              error={query.error}
-              empty={
-                query.data
-                  ? "No published tournaments yet."
-                  : "Waiting for a connection."
-              }
-              retry={() => query.refetch()}
-            />
-          )}
-        </ScrollView>
+        <TournamentStart />
       )}
     </View>
   );
@@ -118,17 +110,16 @@ function TournamentFantasy({
           <RefreshControl {...pullRefresh} tintColor={theme.colors.accent} />
         }
       >
-        <SectionHeading>Fantasy</SectionHeading>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Fantasy
+        </Text>
         {unavailable ? (
           <Card style={styles.stack}>
             <Text style={shared.cardTitle}>Fantasy entries aren’t open</Text>
             <Text style={shared.body}>
               You can still follow this tournament in Matches.
             </Text>
-            <ActionButton
-              variant="secondary"
-              onPress={() => router.navigate("/matches")}
-            >
+            <ActionButton variant="secondary" onPress={openSchedule}>
               View matches
             </ActionButton>
           </Card>
@@ -164,20 +155,25 @@ function TournamentFantasy({
             ) : null}
             {overview ? (
               <>
-                <SectionHeading
-                  action="How points work"
+                <Pressable
+                  accessibilityRole="button"
                   onPress={() => setShowRules(true)}
+                  style={({ pressed }) => [
+                    styles.rules,
+                    pressed && { opacity: 0.7 },
+                  ]}
                 >
-                  Scoring rules
-                </SectionHeading>
-                <Card style={styles.stack}>
-                  <Text style={shared.cardTitle}>{overview.ruleSet.name}</Text>
-                  <Text style={shared.body}>
-                    {overview.ruleSet.scoringRules.length} scoring metrics ·{" "}
-                    {formatMultiplier(overview.ruleSet.captainMultiplier)}{" "}
-                    captain multiplier
-                  </Text>
-                </Card>
+                  <BookOpen size={21} color={colors.accent} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.ruleTitle}>How points work</Text>
+                    <Text style={shared.body}>
+                      {overview.ruleSet.scoringRules.length} scoring rules ·{" "}
+                      {formatMultiplier(overview.ruleSet.captainMultiplier)}{" "}
+                      captain points
+                    </Text>
+                  </View>
+                  <ChevronRight size={19} color={colors.textMuted} />
+                </Pressable>
                 <FantasyLeaguesSection
                   tournamentId={tournamentId}
                   tournamentName={tournamentName}
@@ -229,6 +225,46 @@ function TournamentSummary({
         timeZone: timezone,
       }).format(new Date(fixture.date))
     : null;
+  if (overview && !overview.hasEntry) {
+    const { squadSize, startingSize, transferLimit } = overview.ruleSet;
+    const selection =
+      squadSize === startingSize
+        ? `Pick ${squadSize} players and name your captain.`
+        : `Pick ${squadSize} players, choose ${startingSize} starters and name your captain.`;
+    return (
+      <View style={styles.hero}>
+        <Text style={styles.kicker}>
+          {fixture ? "ENTRIES OPEN" : "ENTRIES CLOSED"}
+        </Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          {fixture ? "Build your first squad" : "No upcoming matches"}
+        </Text>
+        <Text style={styles.heroCopy}>
+          {fixture
+            ? `${selection} You have ${transferLimit} ${transferLimit === 1 ? "transfer" : "transfers"} for the tournament.`
+            : `Follow ${overview.tournamentName} in Matches or check the fantasy standings below.`}
+        </Text>
+        {fixture && (
+          <Text style={shared.body}>
+            Match {fixture.matchNumber} · {date} ({timezone}){"\n"}Picks lock
+            when the match goes live.
+          </Text>
+        )}
+        <ActionButton
+          onPress={() =>
+            fixture
+              ? router.push({
+                  pathname: "/squad",
+                  params: { tournamentId: overview.tournamentId },
+                })
+              : openSchedule()
+          }
+        >
+          {fixture ? "Build squad" : "View matches & results"}
+        </ActionButton>
+      </View>
+    );
+  }
   return (
     <View style={styles.hero}>
       <View style={styles.identity}>
@@ -332,7 +368,7 @@ function TournamentSummary({
       {overview ? (
         <Text style={styles.heroCopy}>
           {fixture
-            ? `Next editable match · Match ${fixture.matchNumber} · Scheduled ${date} · ${timezone}`
+            ? `Match ${fixture.matchNumber} · ${date} · ${timezone}`
             : "Squad edits are closed. No upcoming fixture."}
         </Text>
       ) : (
@@ -349,32 +385,27 @@ function TournamentSummary({
               })
             }
           >
-            Pick Team
+            {fixture ? "Pick team" : "View squad"}
           </ActionButton>
-          <ActionButton
-            variant="secondary"
-            icon={<ArrowLeftRight size={19} color={theme.colors.accent} />}
-            onPress={() =>
-              router.navigate({
-                pathname: "/transfers",
-                params: { tournamentId: overview.tournamentId },
-              })
-            }
-          >
-            Transfers
-          </ActionButton>
+          {fixture ? (
+            <ActionButton
+              variant="secondary"
+              icon={<ArrowLeftRight size={19} color={theme.colors.accent} />}
+              onPress={() =>
+                router.navigate({
+                  pathname: "/transfers",
+                  params: { tournamentId: overview.tournamentId },
+                })
+              }
+            >
+              Transfers
+            </ActionButton>
+          ) : (
+            <ActionButton variant="secondary" onPress={openSchedule}>
+              View matches & results
+            </ActionButton>
+          )}
         </>
-      ) : overview && fixture ? (
-        <ActionButton
-          onPress={() =>
-            router.navigate({
-              pathname: "/squad",
-              params: { tournamentId: overview.tournamentId },
-            })
-          }
-        >
-          Build squad
-        </ActionButton>
       ) : null}
     </View>
   );
@@ -438,8 +469,9 @@ function PublishedRules({ rules }: { rules: FantasyOverview["ruleSet"] }) {
   return (
     <View style={styles.stack}>
       <Text style={shared.body}>
-        The captain earns {formatMultiplier(rules.captainMultiplier)} points.
-        The vice-captain takes over when the captain doesn’t play.
+        Only starters earn points. Your captain earns{" "}
+        {formatMultiplier(rules.captainMultiplier)} points. If your captain
+        doesn’t play, your vice-captain gets the multiplier.
       </Text>
       {rules.scoringRules.map((rule) => (
         <Card key={rule.statKey} style={styles.stack}>
@@ -461,7 +493,35 @@ function PublishedRules({ rules }: { rules: FantasyOverview["ruleSet"] }) {
 
 const { colors, fonts } = theme;
 const styles = StyleSheet.create({
+  heading: {
+    fontFamily: fonts.display,
+    fontSize: 30,
+    color: colors.text,
+    marginTop: 10,
+    marginBottom: 14,
+  },
   content: { width: "100%", maxWidth: 760, alignSelf: "center" },
+  rules: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: "#213F2E",
+    marginTop: 12,
+  },
+  ruleTitle: {
+    color: colors.text,
+    fontFamily: fonts.label,
+    fontSize: 17,
+    marginBottom: 3,
+  },
+  kicker: {
+    color: colors.accent,
+    fontFamily: fonts.label,
+    letterSpacing: 1.4,
+    fontSize: 12,
+  },
   stack: { gap: 10 },
   numberSlot: { alignItems: "center", alignSelf: "stretch" },
   numberOverlay: { ...StyleSheet.absoluteFill, alignItems: "center" },
@@ -480,8 +540,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 29, color: colors.text },
   heroCopy: {
     fontFamily: fonts.label,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 16,
+    lineHeight: 23,
     color: colors.text,
   },
   stats: { flexDirection: "row", gap: 8 },

@@ -1,15 +1,12 @@
-import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
 import { useLeagues } from "@/features/leagues/hooks";
 import { useAuth } from "@/providers/auth-provider";
 import { DashboardIcon, type IconName } from "@/screens/shared/icon";
 import { TournamentPicker } from "@/screens/shared/tournament-picker";
-import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import { router } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { StatusBar } from "expo-status-bar";
 import { ClipboardList } from "lucide-react-native";
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -19,33 +16,21 @@ const tabs: { route: string; label: string; icon: IconName }[] = [
 ];
 
 export function DashboardLayout() {
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const { session } = useAuth();
   const leagues = useLeagues();
   const managesLeague = leagues.data?.pages.some(
     (page) => page.data.length > 0,
   );
   const username = session.user?.username ?? "Captain";
-  const [updatesOpen, setUpdatesOpen] = useState(false);
   return (
     <View style={[styles.outer, { paddingTop: top }]}>
       <StatusBar style="light" hidden={false} />
       <View style={styles.page}>
         <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open your account"
-            onPress={() => router.push("/account")}
-            style={styles.avatar}
-          >
-            <Text style={styles.initial}>
-              {username.slice(0, 1).toUpperCase()}
-            </Text>
-          </Pressable>
-          <View style={styles.greeting}>
-            <Text style={styles.small}>Welcome back</Text>
-            <Text style={styles.name}>{username}</Text>
-          </View>
+          <Text style={styles.brand}>
+            DREAM<Text style={styles.highlight}> TEAM</Text>
+          </Text>
           {managesLeague ? (
             <Pressable
               accessibilityRole="button"
@@ -56,15 +41,21 @@ export function DashboardLayout() {
               <ClipboardList color={theme.colors.accent} size={22} />
             </Pressable>
           ) : null}
-          {/* <Pressable
+          <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Notifications"
-            onPress={() => setUpdatesOpen(true)}
-            style={styles.bell}
+            accessibilityLabel={`Open account for ${username}`}
+            onPress={() => router.push("/account")}
+            style={styles.profile}
           >
-            <DashboardIcon name="bell" color={theme.colors.text} size={22} />
-            <View style={styles.notificationDot} />
-          </Pressable> */}
+            <Text numberOfLines={1} style={styles.name}>
+              {username}
+            </Text>
+            <View style={styles.avatar}>
+              <Text style={styles.initial}>
+                {username.slice(0, 1).toUpperCase()}
+              </Text>
+            </View>
+          </Pressable>
         </View>
         <TournamentPicker />
         <Tabs
@@ -73,14 +64,15 @@ export function DashboardLayout() {
             animation: "none",
             sceneStyle: { backgroundColor: theme.colors.background },
             tabBarActiveTintColor: theme.colors.accent,
-            tabBarInactiveTintColor: theme.colors.footer,
+            tabBarInactiveTintColor: theme.colors.textMuted,
             tabBarStyle: {
               backgroundColor: theme.colors.deep,
-              borderTopWidth: 2,
+              height: 64 + bottom,
+              borderTopWidth: 1,
               borderTopColor: theme.colors.border,
             },
-            tabBarLabelStyle: { fontFamily: theme.fonts.label, fontSize: 11 },
-            tabBarItemStyle: { paddingTop: 6, paddingBottom: 4 },
+            tabBarLabelStyle: { fontFamily: theme.fonts.label, fontSize: 13 },
+            tabBarItemStyle: { paddingTop: 4, paddingBottom: 5 },
           }}
         >
           {tabs.map((tab) => (
@@ -102,21 +94,6 @@ export function DashboardLayout() {
             />
           ))}
         </Tabs>
-        <BottomSheet
-          open={updatesOpen}
-          onClose={() => setUpdatesOpen(false)}
-          title="Sample updates"
-          description="A preview of league notifications."
-        >
-          <Card>
-            <Text style={shared.cardTitle}>Hawks v Titans is live</Text>
-            <Text style={shared.body}>3 of your players are on the pitch.</Text>
-          </Card>
-          <Card>
-            <Text style={shared.cardTitle}>Deadline in 2 hours</Text>
-            <Text style={shared.body}>Lock in your captain for Round 5.</Text>
-          </Card>
-        </BottomSheet>
       </View>
     </View>
   );
@@ -135,42 +112,42 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 8,
+    minHeight: 62,
+  },
+  brand: {
+    flex: 1,
+    fontFamily: fonts.display,
+    fontSize: 23,
+    color: colors.text,
+    letterSpacing: 0.7,
+  },
+  highlight: { color: colors.accent },
+  profile: {
+    maxWidth: "48%",
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  name: {
+    flexShrink: 1,
+    fontFamily: fonts.label,
+    fontSize: 15,
+    color: colors.text,
   },
   avatar: {
-    width: 44,
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: colors.accent,
-    borderBottomWidth: 3,
-    borderColor: colors.accentShadow,
-    justifyContent: "center",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.accent,
   },
-  initial: { fontFamily: fonts.display, fontSize: 24, color: colors.ink },
-  greeting: { flex: 1 },
-  small: { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted },
-  name: { fontFamily: fonts.display, fontSize: 24, color: colors.text },
+  initial: { fontFamily: fonts.display, fontSize: 20, color: colors.ink },
   bell: {
     width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderColor: colors.secondaryBorder,
-    borderWidth: 2,
-    backgroundColor: colors.secondary,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
-  },
-  notificationDot: {
-    position: "absolute",
-    top: 7,
-    right: 8,
-    height: 9,
-    width: 9,
-    borderRadius: 5,
-    backgroundColor: colors.accent,
-    borderWidth: 2,
-    borderColor: colors.secondary,
   },
 });

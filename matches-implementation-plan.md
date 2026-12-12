@@ -6,7 +6,7 @@ The spectator workflow and staff scoring tools are implemented. This guide cover
 
 The signed-in dashboard has Fantasy (`/home`) and Matches (`/matches`) tabs. Both use the [tournament picker](src/screens/shared/tournament-picker.tsx) and [Zustand selection](src/features/leagues/spectator-selection.ts). The selection is independent of the league and tournament open in Match Centre.
 
-[Directory reads](src/features/leagues/spectator.ts) call `GET /api/tournaments?page=1` through `publicApiClient`. Only published schedules appear, newest publication first. Each page contains up to 16 tournaments. The first loaded tournament is the fallback when the selected ID is unavailable. Fantasy can still be closed for a published schedule.
+[Directory reads](src/features/leagues/spectator.ts) call `GET /api/tournaments?page=1` through `publicApiClient`. Only published schedules appear, newest publication first. Each page contains up to 16 tournaments. First-time users choose a tournament even when there is only one option. The [device preference](src/features/leagues/spectator-storage.ts) stores the ID per account in MMKV. Older native builds without Nitro use SecureStore. On sign-in, both tabs restore the choice and check additional directory pages as needed. A completed directory read that no longer contains the saved ID clears it and shows the chooser. Network errors leave the saved ID intact. Logout resets in-memory state and preserves the preference for the next sign-in. Fantasy can still be closed for a published schedule.
 
 ## 2. Schedule and results
 
@@ -17,9 +17,9 @@ The signed-in dashboard has Fantasy (`/home`) and Matches (`/matches`) tabs. Bot
 | All | Every status, including cancellations | Newest first |
 | Live | Live fixtures | Newest first |
 | Upcoming | Upcoming and locked fixtures | Earliest first |
-| Completed | Completed fixtures | Newest first |
+| Results | Completed fixtures (`status=completed`) | Newest first |
 
-The screen groups fixtures by date and formats start times in the tournament timezone. Pull down to refresh. Official results can include innings scores and a winning margin in runs or wickets. Live cards open even before a scorecard exists. Completed or official-result cards open when `hasScorecard` is true.
+The screen groups fixtures by date and formats start times in the tournament timezone. Pull down to refresh. Switching tournaments or opening the schedule from Fantasy resets the filter to All. Returning from a scorecard keeps the filter. Official results can include innings scores and a winning margin in runs or wickets. Live cards open even before a scorecard exists. Completed or official-result cards open when `hasScorecard` is true.
 
 ## 3. Read-only scorecard
 

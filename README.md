@@ -27,7 +27,7 @@ After login or registration, [Workspace](src/screens/workspace/workspace-screen.
 
 | Area | Routes and responsibilities |
 | --- | --- |
-| Participant tabs | `/home` (Fantasy) and `/matches` share a published tournament picker. Staff tournament selection is independent. |
+| Participant tabs | `/home` (Fantasy) and `/matches` share an explicit tournament choice saved per account on this device. Staff tournament selection is independent. |
 | Squad | `/squad` builds a squad, `/pick-team` manages starters and captaincy, and `/transfers` edits membership. |
 | Points and leagues | `/match-points`, `/fantasy-general-standings` and `/fantasy-group` show results. The public `/fantasy-invite` route accepts links before sign-in. |
 | Spectators | `/match-scorecard` reads a public scorecard. The app route still requires sign-in. |
@@ -67,7 +67,7 @@ Copy `.env.example` to `.env.local` to configure `EXPO_PUBLIC_API_URL`, includin
 
 Requests time out after 15 seconds. Errors retain HTTP status, validation messages, and Retry-After seconds without retaining Axios request configuration or credentials. Queries retry transient failures once. Mutations do not retry automatically. The session controller serializes refresh and logout calls and saves each replacement refresh credential before publishing the session. Completed auth mutation state is reset to release credential variables.
 
-The API supports email login and username registration (3–30 lowercase letters, numbers, or underscores), with registration passwords of 8–128 characters. The [form resolver](src/features/auth/form.ts) and backend both accept eight characters, although the [sign-up placeholder](src/screens/auth/login-screen.tsx) still says 12. The API does not document phone login, Google sign-in, password reset, or a team-name field.
+The API supports email login and username registration (3–30 lowercase letters, numbers, or underscores), with registration passwords of 8–128 characters. The API does not document phone login, Google sign-in, password reset, or a team-name field.
 
 ## Authentication and native setup
 
@@ -81,7 +81,7 @@ If remote logout fails, the screen reports the error and allows another attempt.
 
 Use React Hook Form for all forms. The login/sign-up screen uses typed `useForm` state, an API-aligned resolver in `src/features/auth/form.ts`, and `useController` bindings in `AuthField`. Native inputs forward changes, blur, and refs through React Hook Form. Validation errors and API submission errors are managed by the form. Keyboard next actions and invalid-submit focus use `setFocus`.
 
-Mode changes preserve entered values while resetting validation/submission state. Failed API submissions retain the draft. Successful sign-in resets the password. Pending submissions block repeat requests and retain the hash loading indicator. Keep presentation state such as password visibility, notices for unavailable actions, and rate-limit timing separate from field state.
+Mode changes preserve entered values while resetting validation/submission state. Failed API submissions retain the draft. Successful sign-in resets the password. Pending submissions block repeat requests and retain the hash loading indicator. Keep presentation state such as password visibility and rate-limit timing separate from field state.
 
 ## API logging
 

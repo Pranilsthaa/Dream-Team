@@ -23,7 +23,7 @@ import { FantasyPoolPicker, squadRoleLabel } from "./fantasy-squad-sheets";
 import { QueryState } from "@/screens/shared/query-state";
 import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
-import { TournamentPicker } from "@/screens/shared/tournament-picker";
+import { TournamentPicker, TournamentStart } from "@/screens/shared/tournament-picker";
 import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import { fixtureOpponent, useEditableFixture } from "../editable-fixture";
 
@@ -32,7 +32,7 @@ type SaveFeedback = { message: string; resolution?: "reload" | "retry" };
 
 export function SquadScreen({ transfers = false }: { transfers?: boolean }) {
   const { tournamentId: target } = useLocalSearchParams<{ tournamentId?: string }>();
-  const { tournament, query } = useSpectatorTournament();
+  const { tournament } = useSpectatorTournament();
   if (isFantasyId(target)) {
     return <TournamentSquad key={target} tournamentId={target} transfers={transfers} />;
   }
@@ -44,11 +44,7 @@ export function SquadScreen({ transfers = false }: { transfers?: boolean }) {
           <TournamentSquad key={tournament.id} tournamentId={tournament.id} timezone={tournament.timezone} transfers={transfers} />
         </>
       ) : (
-        <View style={shared.scroll}>
-          <FantasyQueryState label="Loading squad" paused={!query.data && query.isPaused} loading={query.isLoading} error={query.error}
-            empty={query.data ? "No published tournaments yet." : "Waiting for a connection."}
-            retry={() => void query.refetch()} />
-        </View>
+        <TournamentStart />
       )}
     </View>
   );

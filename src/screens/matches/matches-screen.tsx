@@ -7,15 +7,13 @@ import {
 } from "@/features/leagues/schedule";
 import { matchResultLabel, oversLabel } from "@/features/leagues/scoring";
 import { useSpectatorTournament } from "@/features/leagues/spectator";
+import { TournamentStart } from "@/screens/shared/tournament-picker";
 import { QueryState } from "@/screens/shared/query-state";
-import {
-  Card,
-  SectionHeading,
-  dashboardStyles as shared,
-} from "@/screens/shared/ui";
+import { dashboardStyles as shared } from "@/screens/shared/ui";
 import { Link, useIsFocused } from "expo-router";
-import { ChevronRight } from "lucide-react-native";
-import { useState } from "react";
+import { CricketKit, kitColor } from "@/screens/fantasy/cricket-artwork";
+import { ChevronRight, MapPin } from "lucide-react-native";
+import { useSpectatorSelection } from "@/features/leagues/spectator-selection";
 import {
   Pressable,
   RefreshControl,
@@ -24,13 +22,12 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { cubicBezier, useReducedMotion } from "react-native-reanimated";
 
 const filters = {
   all: "All",
   live: "Live",
   upcoming: "Upcoming",
-  completed: "Completed",
+  completed: "Results",
 } satisfies Record<ScheduleFilter, string>;
 const statuses: Record<Fixture["status"], string> = {
   upcoming: "Upcoming",
@@ -42,7 +39,7 @@ const statuses: Record<Fixture["status"], string> = {
 
 export function MatchesScreen() {
   const { tournament } = useSpectatorTournament();
-  if (!tournament) return null;
+  if (!tournament) return <TournamentStart matches />;
 
   return (
     <TournamentSchedule key={tournament.id} tournamentId={tournament.id} />
@@ -50,9 +47,9 @@ export function MatchesScreen() {
 }
 
 function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
-  const [filter, setFilter] = useState<ScheduleFilter>("all");
+  const { filter, setFilter } = useSpectatorSelection();
   const focused = useIsFocused();
-  const reducedMotion = useReducedMotion();
+
   const query = usePublicSchedule(
     tournamentId,
     filter,
@@ -61,7 +58,10 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
   );
   const timeZone = query.data?.pages[0]?.timezone;
   const dayFormat = new Intl.DateTimeFormat(undefined, {
-    dateStyle: "full",
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
     timeZone,
   });
   const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -95,7 +95,9 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
         />
       }
     >
-      <SectionHeading>Matches</SectionHeading>
+      <Text accessibilityRole="header" style={styles.heading}>
+        Matches & results
+      </Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -134,144 +136,39 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
         />
       ) : null}
       {query.data && groups.size === 0 && !query.error ? (
-        <QueryState
-          empty={
-            filter === "all"
-              ? "No fixtures have been scheduled yet."
-              : `No ${filter} matches.`
-          }
-        />
+        <View style={styles.empty}>
+          <Text accessibilityLiveRegion="polite" style={styles.emptyTitle}>
+            {filter === "all"
+              ? "No fixtures scheduled yet"
+              : filter === "completed"
+                ? "No results yet"
+                : `No ${filter} matches`}
+          </Text>
+          {filter !== "all" && (
+            <ActionButton
+              size="compact"
+              variant="secondary"
+              onPress={() => setFilter("all")}
+            >
+              Show all matches
+            </ActionButton>
+          )}
+        </View>
       ) : null}
       <View style={styles.list}>
         {Array.from(groups, ([day, fixtures]) => (
           <View key={day} style={styles.list}>
-            <Text accessibilityRole="header" style={shared.cardTitle}>
+            <Text accessibilityRole="header" style={styles.day}>
               {day}
             </Text>
-            {fixtures.map((match) => {
-              const result = match.officialResult;
-              const resultLabel = result
-                ? matchResultLabel(result, match)
-                : undefined;
-              const scores =
-                result?.outcome === "no_result" ? undefined : result?.innings;
-              const firstScore = scores?.find(
-                (innings) => innings.battingTeamId === match.team1.id,
-              );
-              const secondScore = scores?.find(
-                (innings) => innings.battingTeamId === match.team2.id,
-              );
-              const canOpen =
-                match.status === "live" ||
-                (match.hasScorecard &&
-                  (match.status === "completed" || Boolean(result)));
-              const card = (
-                <Card style={canOpen && styles.pressableCard}>
-                  <View style={styles.match}>
-                    <View style={styles.team}>
-                      <View
-                        style={[
-                          styles.teamBadge,
-                          { backgroundColor: "#2f6bff" },
-                        ]}
-                      >
-                        <Text style={styles.teamInitial}>
-                          {match.team1.code || match.team1.name.slice(0, 1)}
-                        </Text>
-                      </View>
-                      <Text style={styles.teamName}>{match.team1.name}</Text>
-                      {firstScore ? (
-                        <Text style={styles.score}>
-                          {firstScore.runs}/{firstScore.wickets} (
-                          {oversLabel(firstScore.legalBalls)} ov)
-                        </Text>
-                      ) : null}
-                    </View>
-                    <View style={styles.middle}>
-                      <Text style={styles.versus}>v</Text>
-                      {!resultLabel ? (
-                        <Text
-                          style={[
-                            styles.status,
-                            match.status === "live" && styles.live,
-                          ]}
-                        >
-                          {statuses[match.status]}
-                        </Text>
-                      ) : null}
-                    </View>
-                    <View style={styles.team}>
-                      <View
-                        style={[
-                          styles.teamBadge,
-                          { backgroundColor: "#d96828" },
-                        ]}
-                      >
-                        <Text style={styles.teamInitial}>
-                          {match.team2.code || match.team2.name.slice(0, 1)}
-                        </Text>
-                      </View>
-                      <Text style={styles.teamName}>{match.team2.name}</Text>
-                      {secondScore ? (
-                        <Text style={styles.score}>
-                          {secondScore.runs}/{secondScore.wickets} (
-                          {oversLabel(secondScore.legalBalls)} ov)
-                        </Text>
-                      ) : null}
-                    </View>
-                  </View>
-                  {resultLabel ? (
-                    <Text style={styles.result}>{resultLabel}</Text>
-                  ) : null}
-                  <View style={styles.footer}>
-                    <Text style={shared.body}>Match {match.matchNumber}</Text>
-                    <Text style={styles.date}>
-                      {timeFormat.format(new Date(match.date))}
-                    </Text>
-                  </View>
-                  <View style={styles.venueRow}>
-                    <Text style={[shared.body, styles.venue]}>{match.venue}</Text>
-                    {canOpen ? (
-                      <ChevronRight size={16} color={colors.textMuted} />
-                    ) : null}
-                  </View>
-                </Card>
-              );
-              return canOpen ? (
-                <Link
-                  key={match.id}
-                  href={{
-                    pathname: "/match-scorecard",
-                    params: { tournamentId, fixtureId: match.id },
-                  }}
-                  asChild
-                >
-                  <Pressable
-                    accessibilityLabel={`View scorecard, ${match.team1.name} vs ${match.team2.name}${resultLabel ? `, ${resultLabel}` : ""}`}
-                    pressRetentionOffset={16}
-                    style={styles.cardPressTarget}
-                  >
-                    {({ pressed }) => (
-                      <>
-                        <View pointerEvents="none" style={styles.cardBase} />
-                        <Animated.View
-                          style={{
-                            transform: [{ translateY: pressed ? 3 : 0 }],
-                            transitionProperty: "transform",
-                            transitionDuration: reducedMotion ? 0 : theme.motion.pressDuration,
-                            transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
-                          }}
-                        >
-                          {card}
-                        </Animated.View>
-                      </>
-                    )}
-                  </Pressable>
-                </Link>
-              ) : (
-                <View key={match.id}>{card}</View>
-              );
-            })}
+            {fixtures.map((match) => (
+              <MatchCard
+                key={match.id}
+                match={match}
+                tournamentId={tournamentId}
+                time={timeFormat.format(new Date(match.date))}
+              />
+            ))}
           </View>
         ))}
         {query.hasNextPage ? (
@@ -288,98 +185,161 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
     </ScrollView>
   );
 }
+
+function MatchCard({
+  match,
+  tournamentId,
+  time,
+}: {
+  match: Fixture;
+  tournamentId: string;
+  time: string;
+}) {
+  const result = match.officialResult;
+  const summary = result && matchResultLabel(result, match);
+  const live = match.status === "live";
+  const canOpen =
+    live || (match.hasScorecard && (match.status === "completed" || !!result));
+  const card = (
+    <View style={styles.card}>
+      <View style={styles.meta}>
+        <Text style={styles.secondary}>
+          Match {match.matchNumber} · {time}
+        </Text>
+        <Text style={[styles.status, live && styles.live]}>
+          {result?.outcome === "no_result"
+            ? "No result"
+            : statuses[match.status]}
+        </Text>
+      </View>
+      {[match.team1, match.team2].map((team) => {
+        const score =
+          result?.outcome !== "no_result"
+            ? result?.innings.find((row) => row.battingTeamId === team.id)
+            : undefined;
+        return (
+          <View key={team.id} style={styles.row}>
+            <CricketKit color={kitColor(team.code)} size={29} />
+            <Text style={styles.name}>{team.name}</Text>
+            {score && (
+              <>
+                <Text style={styles.overs}>
+                  {oversLabel(score.legalBalls)} ov
+                </Text>
+                <Text style={styles.score}>
+                  {score.runs}/{score.wickets}
+                </Text>
+              </>
+            )}
+          </View>
+        );
+      })}
+      {summary && <Text style={styles.result}>{summary}</Text>}
+      <View style={styles.footer}>
+        <MapPin size={14} color={colors.textMuted} />
+        <Text style={[styles.secondary, styles.venue]}>{match.venue}</Text>
+        {canOpen && (
+          <>
+            <Text style={styles.link}>
+              {live ? "Live scorecard" : "Scorecard"}
+            </Text>
+            <ChevronRight size={16} color={colors.accent} />
+          </>
+        )}
+      </View>
+    </View>
+  );
+  if (!canOpen) return card;
+  return (
+    <Link
+      href={{
+        pathname: "/match-scorecard",
+        params: { tournamentId, fixtureId: match.id },
+      }}
+      asChild
+    >
+      <Pressable
+        accessibilityRole="link"
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        {card}
+      </Pressable>
+    </Link>
+  );
+}
+
 const { colors, fonts } = theme;
 const styles = StyleSheet.create({
-  filters: { flexDirection: "row", gap: 8, paddingBottom: 16 },
+  empty: { paddingVertical: 42, paddingHorizontal: 18, gap: 20 },
+  emptyTitle: {
+    fontFamily: fonts.label,
+    fontSize: 18,
+    color: colors.textMuted,
+    textAlign: "center",
+  },
+  heading: {
+    fontFamily: fonts.display,
+    fontSize: 30,
+    color: colors.text,
+    marginTop: 10,
+    marginBottom: 14,
+  },
+  filters: { flexDirection: "row", gap: 8, paddingBottom: 4 },
   chip: {
     minHeight: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
+    paddingHorizontal: 15,
+    borderRadius: 14,
+    backgroundColor: "#213F2E",
+    justifyContent: "center",
   },
-  selected: {
-    backgroundColor: colors.accent,
-    borderBottomWidth: 4,
-    borderBottomColor: colors.accentShadow,
-  },
-  chipLabel: { fontFamily: fonts.label, fontSize: 14, color: colors.textMuted },
+  selected: { backgroundColor: colors.accent },
+  chipLabel: { fontFamily: fonts.label, fontSize: 15, color: colors.text },
   ink: { color: colors.ink },
   list: { gap: 12 },
-  cardPressTarget: { paddingBottom: 3 },
-  cardBase: {
-    position: "absolute",
-    top: 3,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderRadius: 16,
-    backgroundColor: colors.border,
-  },
-  pressableCard: { borderBottomWidth: 2 },
-  match: { flexDirection: "row", alignItems: "center", gap: 8 },
-  team: { flex: 1, alignItems: "center", gap: 6 },
-  teamBadge: {
-    width: 48,
-    minHeight: 46,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 4,
-  },
-  teamInitial: { fontFamily: fonts.display, fontSize: 19, color: "#fff" },
-  teamName: {
+  day: {
     fontFamily: fonts.label,
-    fontSize: 13,
-    color: colors.text,
-    textAlign: "center",
-  },
-  middle: { alignItems: "center", gap: 6 },
-  versus: { fontFamily: fonts.display, fontSize: 26, color: colors.text },
-  status: {
-    fontFamily: fonts.label,
-    fontSize: 11,
+    fontSize: 16,
     color: colors.textMuted,
-    backgroundColor: colors.deep,
-    borderRadius: 999,
-    paddingVertical: 5,
-    paddingHorizontal: 9,
-    textTransform: "capitalize",
+    marginTop: 14,
   },
-  live: { color: colors.ink, backgroundColor: colors.accent },
-  score: {
-    fontFamily: fonts.label,
-    color: colors.text,
-    fontSize: 14,
-    textAlign: "center",
-  },
-  result: {
-    fontFamily: fonts.label,
-    color: colors.accent,
-    fontSize: 15,
-    textAlign: "center",
-    marginTop: 10,
-  },
-  footer: {
+  card: { backgroundColor: "#213F2E", borderRadius: 18, padding: 16, gap: 10 },
+  pressed: { opacity: 0.75 },
+  meta: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-    borderTopWidth: 2,
-    borderColor: colors.border,
-    marginTop: 12,
-    paddingTop: 10,
-    marginBottom: 5,
+    gap: 6,
+    flexWrap: "wrap",
+    marginBottom: 2,
   },
-  date: {
+  secondary: { fontFamily: fonts.body, color: colors.textMuted, fontSize: 14 },
+  status: {
+    color: colors.textMuted,
     fontFamily: fonts.label,
     fontSize: 12,
-    color: colors.accent,
-    flexShrink: 1,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  live: { color: colors.warning },
+  row: { flexDirection: "row", alignItems: "center", gap: 9 },
+  name: { flex: 1, color: colors.text, fontFamily: fonts.label, fontSize: 16 },
+  score: {
+    color: colors.text,
+    fontFamily: fonts.display,
+    fontSize: 23,
+    minWidth: 54,
     textAlign: "right",
   },
-  venueRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  overs: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13 },
+  result: { fontFamily: fonts.label, fontSize: 16, color: colors.accent },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderTopWidth: 1,
+    borderColor: "#365741",
+    paddingTop: 11,
+    marginTop: 2,
+  },
   venue: { flex: 1 },
+  link: { fontFamily: fonts.label, fontSize: 14, color: colors.accent },
 });

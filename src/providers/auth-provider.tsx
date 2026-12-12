@@ -32,7 +32,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (invite?.accountId && invite.accountId !== next.user?.id) {
           usePendingFantasyInvite.setState({ pending: null });
         }
-        useSpectatorSelection.getState().select(null);
+        useSpectatorSelection.getState().setAccount(next.user?.id);
         client.cancelQueries();
         client.removeQueries();
       }

@@ -6,7 +6,7 @@ import { theme } from "@/constants/theme";
 import { formatPoints } from "@/features/fantasy/format";
 import type { SquadPick } from "@/features/fantasy/types";
 
-import { CricketKit, CricketOutfield } from "./cricket-artwork";
+import { CricketKit, CricketOutfield, kitColor } from "./cricket-artwork";
 
 export type GroundPlayer = Pick<
   SquadPick,
@@ -30,14 +30,6 @@ const roles = [
   ["AR", "All-rounders"],
   ["BWL", "Bowlers"],
 ] as const;
-const kits = ["#F1CC73", "#8DD5FC", "#F3A39B", "#DBB8FB", "#94E2C2"];
-
-function kitColor(team: string) {
-  return kits[
-    Array.from(team).reduce((sum, char) => sum + char.charCodeAt(0), 0) %
-      kits.length
-  ];
-}
 
 export function PlayerIdentity({
   name,

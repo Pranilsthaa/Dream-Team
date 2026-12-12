@@ -1,6 +1,8 @@
+import { router } from "expo-router";
+import { ArrowLeft } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import { useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/action-button";
@@ -23,12 +25,19 @@ export function AccountScreen() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="light" hidden={false} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.brand}>DREAM-TEAM</Text>
+        <Pressable
+          style={styles.back}
+          accessibilityRole="button"
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace("/workspace")
+          }
+        >
+          <ArrowLeft size={20} color={colors.accent} />
+          <Text style={styles.backLabel}>Back</Text>
+        </Pressable>
         <Text accessibilityRole="header" style={styles.heading}>
-          You&apos;re in,{"\n"}
-          {user.username}.
+          My account
         </Text>
-        <Text style={styles.copy}>Your game. Your league. Your account.</Text>
         <View style={styles.card}>
           <Text style={styles.label}>MANAGER</Text>
           <Text style={styles.username}>{user.username}</Text>
@@ -67,10 +76,15 @@ export function AccountScreen() {
             </ActionButton>
           </>
         ) : null}
-        <Text style={styles.copy}>
-          League creation and invite codes are coming next. You can manage your
-          sign-in here for now.
-        </Text>
+        <ActionButton onPress={() => router.push("/fantasy-invite")}>
+          Join a private league
+        </ActionButton>
+        <ActionButton
+          variant="secondary"
+          onPress={() => router.push("/leagues")}
+        >
+          Manage organizer leagues
+        </ActionButton>
         {message ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {message}
@@ -111,22 +125,28 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   content: {
     flexGrow: 1,
-    justifyContent: "center",
-    padding: 24,
-    gap: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    gap: 16,
     maxWidth: theme.size.contentMaxWidth,
     width: "100%",
     alignSelf: "center",
   },
-  brand: {
-    fontFamily: fonts.display,
-    fontSize: 20,
-    letterSpacing: 1,
+  back: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 48,
+    alignSelf: "flex-start",
+  },
+  backLabel: {
+    fontFamily: fonts.label,
+    fontSize: 16,
     color: colors.accent,
   },
   heading: {
     fontFamily: fonts.display,
-    fontSize: 44,
+    fontSize: 36,
     lineHeight: 46,
     color: colors.text,
   },

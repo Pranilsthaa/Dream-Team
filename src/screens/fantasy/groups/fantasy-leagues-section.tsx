@@ -38,34 +38,43 @@ export function FantasyLeaguesSection({
   );
   return (
     <View style={styles.container}>
-      <View style={styles.actions}>
-        <View style={styles.flex}>
-          <ActionButton
-            size="compact"
-            variant="secondary"
-            icon={<KeyRound size={17} color={colors.accent} />}
-            onPress={() => router.push("/fantasy-invite")}
-          >
-            Join league
-          </ActionButton>
-        </View>
-        <View style={styles.flex}>
-          <ActionButton
-            size="compact"
-            disabled={!available}
-            icon={<Plus size={17} color={colors.ink} />}
-            onPress={() => setCreating(true)}
-          >
-            Create league
-          </ActionButton>
-        </View>
+      <View style={styles.section}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Standings
+        </Text>
+        {overall.data ? (
+          <LeagueRow
+            name="Overall standings"
+            detail={tournamentName}
+            rank={overall.data.pages[0]?.myStanding?.rank}
+            onPress={() =>
+              router.push({
+                pathname: "/fantasy-general-standings",
+                params: { tournamentId },
+              })
+            }
+          />
+        ) : null}
+        {!overall.data || overall.error ? (
+          <FantasyQueryState
+            label="Loading standings"
+            paused={!overall.data && overall.isPaused}
+            loading={overall.isLoading}
+            error={isNotFound(overall.error) ? null : overall.error}
+            empty="Overall standings aren’t available yet."
+            retry={() => void overall.refetch()}
+          />
+        ) : null}
       </View>
 
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.heading}>
-          Private Leagues
+          Private leagues
         </Text>
-        {groups.error || !rows.size ? (
+        {available && !rows.size ? (
+          <Text style={styles.description}>Play with friends using the same squad and points.</Text>
+        ) : null}
+        {groups.error || !available ? (
           <FantasyQueryState
             label="Loading private leagues"
             paused={!groups.data && groups.isPaused}
@@ -96,33 +105,27 @@ export function FantasyLeaguesSection({
         ) : null}
       </View>
 
-      <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.heading}>
-          General Leagues
-        </Text>
-        {overall.data ? (
-          <LeagueRow
-            name="Overall"
-            detail={tournamentName}
-            rank={overall.data.pages[0]?.myStanding?.rank}
-            onPress={() =>
-              router.push({
-                pathname: "/fantasy-general-standings",
-                params: { tournamentId },
-              })
-            }
-          />
-        ) : null}
-        {!overall.data || overall.error ? (
-          <FantasyQueryState
-            label="Loading general leagues"
-            paused={!overall.data && overall.isPaused}
-            loading={overall.isLoading}
-            error={isNotFound(overall.error) ? null : overall.error}
-            empty="Overall standings aren’t available yet."
-            retry={() => void overall.refetch()}
-          />
-        ) : null}
+      <View style={styles.actions}>
+        <View style={styles.flex}>
+          <ActionButton
+            size="compact"
+            variant="secondary"
+            icon={<KeyRound size={17} color={colors.accent} />}
+            onPress={() => router.push("/fantasy-invite")}
+          >
+            Join league
+          </ActionButton>
+        </View>
+        <View style={styles.flex}>
+          <ActionButton
+            size="compact"
+            disabled={!available}
+            icon={<Plus size={17} color={colors.ink} />}
+            onPress={() => setCreating(true)}
+          >
+            Create league
+          </ActionButton>
+        </View>
       </View>
 
       <OrganizerLink />
@@ -197,7 +200,7 @@ function LeagueRow({
         <Text style={styles.name}>{name}</Text>
         <Text style={styles.detail}>{detail}</Text>
       </View>
-      <Text style={styles.rank}>{rank?.toLocaleString() ?? "—"}</Text>
+      {rank != null && <Text style={styles.rank}>#{rank.toLocaleString()}</Text>}
       <ChevronRight size={17} color={colors.textMuted} />
     </Pressable>
   );
@@ -265,7 +268,8 @@ function CreateGroupForm({
 
 const { colors, fonts } = theme;
 const styles = StyleSheet.create({
-  container: { gap: 16, marginTop: 18 },
+  container: { gap: 14, marginTop: 22 },
+  description: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.textMuted },
   actions: { flexDirection: "row", gap: 8 },
   flex: { flex: 1 },
   section: { gap: 8 },

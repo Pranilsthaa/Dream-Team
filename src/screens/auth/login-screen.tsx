@@ -47,7 +47,6 @@ export function LoginScreen() {
     clearErrors,
     reset,
     resetField,
-    trigger,
     formState: { errors },
   } = useForm<AuthFormValues>({
     defaultValues: authFormDefaults,
@@ -138,13 +137,6 @@ export function LoginScreen() {
     }
   }
 
-  async function forgotPassword() {
-    if (requestInFlight.current) return;
-    clearFeedback();
-    if (!(await trigger("email", { shouldFocus: true }))) return;
-    Keyboard.dismiss();
-    setNotice("Password reset is coming soon. No reset message has been sent.");
-  }
   return (
     <View style={[styles.safeArea, { marginBottom: bottom }]}>
       <StatusBar hidden />
@@ -239,7 +231,7 @@ export function LoginScreen() {
                 nativeID="password"
                 label="Password"
                 placeholder={
-                  signup ? "At least 12 characters" : "Your password"
+                  signup ? "At least 8 characters" : "Your password"
                 }
                 editable={!busy}
                 maxLength={128}
@@ -269,20 +261,7 @@ export function LoginScreen() {
                   </Pressable>
                 }
               />
-              {!signup ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={forgotPassword}
-                  disabled={busy}
-                  style={({ pressed }) => [
-                    styles.forgot,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.forgotText}>Forgot password?</Text>
-                </Pressable>
-              ) : null}
-              <View style={signup ? styles.signupAction : undefined}>
+              <View style={styles.submit}>
                 <ActionButton
                   onPress={submit}
                   loading={busy}
@@ -327,32 +306,6 @@ export function LoginScreen() {
               ) : null}
             </View>
 
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.or}>or</Text>
-              <View style={styles.dividerLine} />
-            </View>
-            <ActionButton
-              variant="secondary"
-              disabled={busy}
-              onPress={() => {
-                Keyboard.dismiss();
-                clearFeedback();
-                setNotice(
-                  "Google sign-in is coming soon. Please check back later.",
-                );
-              }}
-              icon={
-                <Text accessible={false} style={styles.googleIcon}>
-                  G
-                </Text>
-              }
-            >
-              Continue with Google
-            </ActionButton>
-            <Text style={styles.footer}>
-              Every sport. Every game. Your kind of league.
-            </Text>
           </View>
         </View>
       </KeyboardAwareScrollView>
@@ -421,20 +374,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   peekText: { fontFamily: fonts.label, fontSize: 13, color: colors.ink },
-  forgot: {
-    minHeight: 48,
-    paddingVertical: 10,
-    justifyContent: "center",
-    alignSelf: "flex-end",
-    marginTop: -12,
-    marginBottom: -8,
-  },
-  forgotText: {
-    fontFamily: fonts.label,
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  signupAction: { marginTop: 4 },
+  submit: { marginTop: 4 },
   notice: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -459,21 +399,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dismissText: { color: colors.textMuted, fontSize: 25 },
-  divider: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    marginVertical: 16,
-  },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.surface },
-  or: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
-  googleIcon: { color: colors.text, fontFamily: fonts.label, fontSize: 22 },
-  footer: {
-    marginTop: 22,
-    fontFamily: fonts.body,
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
 });

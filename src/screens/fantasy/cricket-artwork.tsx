@@ -7,6 +7,15 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 
+const kits = ["#F1CC73", "#8DD5FC", "#F3A39B", "#DBB8FB", "#94E2C2"];
+
+export function kitColor(team: string) {
+  return kits[
+    Array.from(team).reduce((sum, char) => sum + char.charCodeAt(0), 0) %
+      kits.length
+  ];
+}
+
 const shirt =
   "M25 12 36 7Q48 13 60 7L71 12Q76 14 82 21L94 37 76 47 71 39 73 81Q48 86 23 81L25 39 20 47 2 37 14 21Q20 14 25 12Z";
 
