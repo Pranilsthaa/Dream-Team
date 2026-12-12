@@ -1,43 +1,56 @@
-# Fantasy and Matches tabs
+# Matches and scoring
 
-Checkpoint 1 is implemented and verified against local PostgreSQL. Checkpoints 2 through 4 are implemented. Pause for review after each checkpoint.
+The spectator workflow and staff scoring tools are implemented. This guide covers their separate data sources and how to review them. See [fantasy frontend](fantasy-frontend-setup.md) for the participant lineup and points workflow.
 
-## Starting point before checkpoint 1
+## 1. Public tournament selection
 
-The dashboard has Home, Squad, Matches and Leagues tabs. Home and Squad show sample fantasy data and depend on the user's managed leagues. Leagues contains organizer tools. Matches calls `GET /api/matches`, which selects fixtures whose tournament ID is null. The management tournament picker uses staff-authorized endpoints. An ordinary spectator can already read a published schedule by tournament ID but has no list from which to choose one.
+The signed-in dashboard has Fantasy (`/home`) and Matches (`/matches`) tabs. Both use the [tournament picker](src/screens/shared/tournament-picker.tsx) and [Zustand selection](src/features/leagues/spectator-selection.ts). The selection is independent of the league and tournament open in Match Centre.
 
-| Capability | Backend today | Planned work |
+[Directory reads](src/features/leagues/spectator.ts) call `GET /api/tournaments?page=1` through `publicApiClient`. Only published schedules appear, newest publication first. Each page contains up to 16 tournaments. The first loaded tournament is the fallback when the selected ID is unavailable. Fantasy can still be closed for a published schedule.
+
+## 2. Schedule and results
+
+[Matches](src/screens/matches/matches-screen.tsx) reads `GET /api/tournaments/:tournamentId/schedule` through [usePublicSchedule](src/features/leagues/schedule.ts). The cache key includes tournament, filter and order. Pages start at 1 and load on demand. The server filters before pagination.
+
+| Filter | Contents | Order |
 | --- | --- | --- |
-| Discover tournaments | League tournament lists require staff access | Add a public directory containing only tournaments with a published schedule. |
-| Read a tournament schedule | `GET /api/tournaments/:tournamentId/schedule?page=1` returns ordered fixtures, team labels, status, venue, timezone and scorecard availability in pages of 16 | Reuse the endpoint. Add an optional status filter so Live can find fixtures beyond the first page. |
-| Read a cricket scorecard | `GET /api/tournaments/:tournamentId/fixtures/:fixtureId/scorecard` returns innings, players and official result information. An in-progress correction keeps the published snapshot visible. | Connect a spectator screen using the public client. Include team IDs, names and codes in the response for direct links and cold starts. |
+| All | Every status, including cancellations | Newest first |
+| Live | Live fixtures | Newest first |
+| Upcoming | Upcoming and locked fixtures | Earliest first |
+| Completed | Completed fixtures | Newest first |
 
-## Checkpoint 1 — Backend reads for spectators (implemented)
+The screen groups fixtures by date and formats start times in the tournament timezone. Pull down to refresh. Official results can include innings scores and a winning margin in runs or wickets. Live cards open even before a scorecard exists. Completed or official-result cards open when `hasScorecard` is true.
 
-- Add `GET /api/tournaments?page=1`. Use the schedule service's publication criterion, `schedulePublishedAt IS NOT NULL`. Return only picker fields such as tournament ID, name, league display name, season and timezone. Use the existing page envelope, 16 rows, and a deterministic order, newest publication first with ID as the tie-breaker.
-- Apply the optional schedule filter before the page limit. All includes cancellations, Upcoming includes locked fixtures, and Live and Completed match their respective statuses. Preserve the existing chronological order and the unfiltered response for existing callers.
-- Extend the public scorecard's fixture metadata and document its spectator response in Swagger. Keep version and correction controls staff-only. These reads use existing tables.
-- **Review when** a spectator can discover a published tournament without managing a league, a draft schedule stays hidden, the Live filter finds a fixture beyond the first unfiltered page, and a scorecard opened by its two IDs identifies both teams.
+## 3. Read-only scorecard
 
-## Checkpoint 2 — Two tabs and one tournament selection
+The [scorecard screen](src/screens/matches/match-scorecard-screen.tsx) validates the tournament and fixture UUIDs in `/match-scorecard?tournamentId=<uuid>&fixtureId=<uuid>`. It fetches `GET /api/tournaments/:tournamentId/fixtures/:fixtureId/scorecard` only when opened. The app route requires sign-in even though the API read is public.
 
-- Show **Fantasy** and **Matches** in the bottom bar. Fold the Home summary and Squad preview into Fantasy, with a **My squad** action. Keep sample points and captain selections clearly labeled as previews. Make **My leagues** a secondary destination and preserve access to the existing league creation and management tools.
-- Keep `/home` as the Fantasy entry point so login and workspace redirects keep working. Make existing `/squad` and `/leagues` links open their corresponding destinations without adding bottom tabs.
-- Put a shared tournament picker on Fantasy and Matches using the public directory, the shared bottom sheet and Zustand. Keep spectator selection independent of the tournament a scorer is managing. Default to the first published tournament for a new session. Keep the selection when switching tabs. If no schedules are published, show an empty state.
-- **Review when** a signed-in user with no managed leagues can select a tournament and switch tabs without losing it. Existing management navigation and direct links still work.
+- A 404 with “Scorecard has not been set up” produces “Waiting for the scorecard.” Other errors offer retry.
+- A card without innings or an official result shows “Awaiting first ball.”
+- The focused query polls every 10 seconds while waiting or live. It stops on completion or loss of focus. Pull to refresh or reopen to retrieve later official corrections.
+- A failed refresh can show an error alongside cached figures. [ScorecardDetails](src/screens/shared/scorecard-details.tsx) renders the innings for both spectator and staff screens.
 
-## Checkpoint 3 — Tournament schedule
+## 4. Staff scoring and publication
 
-- Replace the legacy Matches feed with an Axios and TanStack Query infinite query through the public client. Include tournament ID and status filter in the query key. Changing either starts at page one. Request further 16-row pages on demand.
-- Group fixtures by date in the tournament timezone. Show teams, start time, venue and match status. Keep the current All, Live, Upcoming and Completed filters. Display loading, retry and empty states for the selected tournament and filter.
-- Refresh when returning to Matches and support pull-to-refresh. Fetch scorecard detail only after a tap. If a schedule becomes unavailable, let the user choose another tournament.
-- **Review when** switching tournaments never displays the other tournament's fixtures, a later-page live match is discoverable, and cancelled fixtures are clearly labeled.
+Match Centre uses authenticated, account-scoped staff schedules. Owners and admins manage rosters, fixtures and fantasy configuration. Staff open [Live scoring](src/screens/management/scoring/live-scoring-screen.tsx) at `/score-match`. The [staff API](src/features/leagues/scoring.ts) uses the following base path.
 
-## Checkpoint 4 — Spectator scorecard
+```text
+/api/leagues/:leagueId/tournaments/:tournamentId/schedule/fixtures/:fixtureId/scorecard
+```
 
-- Tapping a live fixture opens a read-only route keyed by tournament ID and fixture ID. If the scorer has yet to set up the card, show “Waiting for the scorecard” and recheck while the screen is visible. If lineups exist but play has yet to begin, show “Awaiting first ball.” Completed fixtures with scorecards open the official result.
-- Show the teams, runs, wickets, overs, batting and bowling figures, and recent deliveries. Reuse cricket types and formatting from management. Use the public response and keep the scoring editor in Match Manager.
-- Start with a 10-second refresh interval while the live card is focused and the app is foregrounded. Stop polling after completion or on navigation away. Refresh on focus to pick up an official correction. Keep the last successful score visible on a transient connection error. Back returns to the selected schedule and filter.
-- **Review when** a spectator sees a delivery recorded by a scorer, sees the official result after publication, and can reopen the same fixture from a direct link. Verify the waiting, offline and corrected-result states and that spectator navigation issues only reads.
+Online writes include the scorecard version. The editor serializes innings, batter, bowler, delivery and undo actions. Review the refreshed state after a conflict. Once the second innings closes, the owner or an admin can publish the official result online. Publication uses the confirmed version. A scorer cannot publish.
 
-Fantasy entries, persisted squads, transfers, captain scoring and group leaderboards are covered in the backend repository's [Fantasy system design](../b/docs/fantasy-system-design.md).
+## 5. Offline scoring
+
+1. Load and review an editable online scorecard. Select **Offline** while local storage is available. The app saves a base scorecard and queue in [MMKV](src/features/leagues/offline-scoring-storage.ts), keyed by user ID and staff scorecard path.
+2. Record actions on the same device. [Local replay](src/features/leagues/offline-scorecard.ts) computes the displayed score. Offline undo removes the last queued action. Spectators see server data only.
+3. Reconnect and choose **Sync offline actions**. [Synchronization](src/features/leagues/sync-offline-scoring.ts) sends up to 750 actions per `POST /actions/bulk` with the base version and `allowReplay: true`. It saves the batch size before sending and advances the local base only after confirming the returned version.
+4. If the response is uncertain, retry sync to confirm the pending batch before recording more actions. A 409 keeps remaining actions on the device. There is no automatic merge. **Discard offline draft** deletes local work after confirmation and reloads the online card. It cannot reverse already accepted batches.
+5. Sync leaves the editor in offline mode. With the queue empty, select **Online** to reload the server card before publication.
+
+## Review scenarios
+
+- Switch tabs and tournaments, then verify Live finds a fixture beyond the first unfiltered page. Check date boundaries and cancellations.
+- Open a live fixture before setup, record a delivery as staff and verify the spectator view refreshes without issuing writes.
+- Reopen a local draft, undo a queued action, interrupt a sync and retry. Check for duplicate deliveries and verify a competing staff edit leaves unsynced actions intact.
+- Publish as an owner or admin and compare the scorecard, result margin, standings and fantasy points after scoring completes.

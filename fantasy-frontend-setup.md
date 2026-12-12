@@ -1,85 +1,52 @@
-# Fantasy Feature: Implementation Checkpoints
+# Fantasy frontend implementation
 
-## Checkpoint 1: Fantasy API Client, Types & Query Layer
+All five original checkpoints have implementations. This guide maps them to the current fixture-based workflow and lists checks for future changes. The checks below are review scenarios, not a record of tests run. See the [API guide](fantasy-wiring.md) for payloads, polling and cache invalidation.
 
-Create a dedicated `src/features/fantasy/` module mirroring `src/features/leagues/`.
+## 1. API and state
 
-**Files:** `src/features/fantasy/types.ts`, `api.ts`, `keys.ts`, `hooks.ts`, `format.ts`
+[The fantasy feature](src/features/fantasy) contains typed Axios operations, TanStack Query hooks and keys, decimal formatting, squad calculations, lineup changes and pending invite state. All fantasy reads use the signed-in account and tournament. Organizer setup also needs a league ID. The public tournament and schedule reads live in [leagues](src/features/leagues).
 
-**Work:**
+**Check** that switching accounts or tournaments never shows the previous entry. Verify pagination with more than 16 players and change the team, role and search filters.
 
-- Implement typed Axios wrappers over `apiClient` for all 24 endpoints in `docs/fantasy-wiring.md` (Organizer Setup/Queue, Participant Pool/Entry/Squad/Transfers/Points, and Private Groups/Invites/Standings).
-- Define account- and tournament-scoped `fantasyKeys` (`userId`, `tournamentId`, `groupId`, `roundId`, filters) to prevent cross-account cache leaks on logout/switch.
-- Add TanStack Query hooks with the invalidation matrix and a `pointsPending` 15s polling helper, plus decimal-string display formatters and a UUID `requestId` generator for idempotent transfers.
+## 2. Match Centre setup
 
-**Done when:** `npm run typecheck` passes with full end-to-end TypeScript coverage for all request/response contracts.
+Owners and admins open [Fantasy setup](src/screens/management/fantasy/fantasy-setup-screen.tsx) from Match Centre. Scorers have read access.
 
----
+1. Register teams and players, publish the schedule and ensure at least one fixture is upcoming and unstarted.
+2. Set squad and starter counts, budget and team caps if needed, transfer allowance, captain multiplier, role limits and cricket scoring weights.
+3. Open [Player pool](src/screens/management/fantasy/fantasy-player-pool-screen.tsx) to edit eligibility and prices. Budgeted tournaments require prices for active players.
+4. Publish fantasy to open entries. Rules and prices freeze. Eligibility remains editable.
+5. Review scoring runs and drain queued work when needed. The server calculates fantasy points from official results.
 
-## Checkpoint 2: Organizer Fantasy Setup & Scoring Queue (Match Centre)
+**Check** publication with missing prices, an insufficient pool and an unpublished schedule. Confirm that launch freezes prices and rules and that a scorer cannot publish or drain the queue.
 
-Extend `src/app/manage-matches/` and `src/screens/management/` so league owners/admins can configure and launch fantasy.
+## 3. Squad, lineup and transfers
 
-**Files:** new `src/app/manage-matches/fantasy.tsx` and `src/screens/management/fantasy/fantasy-setup-screen.tsx` (plus round picker hook-in on `schedule-screen.tsx`).
+| Route | Implementation |
+| --- | --- |
+| `/squad` | [Squad editor](src/screens/fantasy/squad/squad-screen.tsx) for entry name, player selection, starters, bench, captaincy and constraints |
+| `/pick-team` | [Pick Team](src/screens/fantasy/lineup/pick-team-screen.tsx) for the next editable fixture. Leadership follows the starting slot during substitutions. |
+| `/transfers` | The same squad editor in transfer mode, with replacement search and a review of proposed changes |
+| `/match-points` | [Match lineup](src/screens/fantasy/lineup/match-lineup.tsx) for the selected fixture and its recorded points |
 
-**Work:**
+The tournament has one versioned squad. The overview’s `editableFixture` determines the save target. Scheduled time is informational. Starting a fixture locks its lineup. A new entrant may have no lineup for a previous fixture. Match Centre has no fantasy round editor or manual fixture assignment step.
 
-- **Rules & Scoring Weights form** (`GET/PUT .../fantasy/rules`): squad/starter sizes, optional budget and `maxPerTeam`, transfer limit, captain multiplier, role limits, and dynamic cricket stat weights. Disable edits when `isFrozen === true`.
-- **Rounds manager** (`POST/PATCH/DELETE .../fantasy/rounds`): create/edit/delete unlocked rounds with `DateTimeField`, lock badges, and fixture counts.
-- **Fixture round assignment** (`PATCH .../fantasy/fixtures/:fixtureId/round`): assign/unassign upcoming fixtures from Schedule or Fantasy Setup.
-- **Player pricing & eligibility** (`PATCH .../fantasy/players`): batch update `price` (locked when frozen) and `isActive`.
-- **Launch & Queue controls:** `POST .../fantasy/publish` with clear 409 validation feedback, a `GET .../scoring-runs` list, and a manual `POST .../scoring-runs/drain` action.
-- Respect staff roles: scorers see read-only setup; owners/admins can write.
+[Draft review](src/features/fantasy/squad-draft.ts) checks squad composition and spending. Keep the original version and submit the full pick list. Preserve the same payload and request ID for an uncertain transfer retry. A conflict refreshes the entry and overview for explicit review.
 
-**Done when:** An organizer can configure rules, rounds, fixture assignments, and prices, publish fantasy, and view/drain scoring runs from Match Centre.
+**Check** that initial selection, changes of captain and bench swaps spend zero transfers. One outside replacement spends one transfer, even after a retry. Start a match while the editor is open and check that stale changes cannot overwrite the next lineup.
 
----
+## 4. Fantasy Home, points and standings
 
-## Checkpoint 3: Participant Squad Builder, Transfers & Carry-Forward
+[Home](src/screens/fantasy/home/home-screen.tsx) uses the shared spectator tournament. It displays rank, total points, latest match points, the next editable fixture and published scoring rules. Unopened fantasy still allows access to Matches. Rank opens `/fantasy-general-standings`. Points open `/match-points` with an optional match ID.
 
-Replace the hardcoded sample squad in `squad-screen.tsx` with live server state.
+The lineup joins player points to the saved squad using tournament registration IDs. Overall and private standings retain server ranks, including ties, and show the user’s standing separately. Fantasy polling uses a 75-second interval where enabled.
 
-**Files:** `squad-screen.tsx`, plus reusable pool picker and transfer history bottom sheets.
+**Check** a fixture beyond the first schedule page, a late entry, pending recalculation, shared ranks and the transition from pending to final points.
 
-**Work:**
+## 5. Private leagues and admission
 
-- Wire `GET .../fantasy` (rules/editable round), `GET .../fantasy/players` (paginated 16/page with `teamId`, `role`, and search filters), and `GET .../fantasy/entry` (with round switcher).
-- **Initial entry & open-round editing** (`PUT .../fantasy/entry/squad`): entry name on first save, starting/bench slots, captain/vice-captain selection (0 transfers spent when the player set is unchanged), live budget bar (when budgeted), and role/team limit counters.
-- **Concurrency & idempotency:** send `expectedVersion` (handle 409 stale-version by refetching and prompting reload) and persist a stable `requestId` UUID per swap attempt so network retries are safe.
-- **Round states & history:** show open, carried-forward (`isCarriedForward`), locked (`isLocked`), and late-entry states, plus a paginated Transfer History sheet (`GET .../entry/transfers`).
+[Private leagues](src/screens/fantasy/groups) use the tournament’s existing entry and points. The creator can share or copy a new invitation, set expiry, use limits and an optional email restriction, and revoke invitations. Organizer leagues are managed separately through `/leagues`.
 
-**Done when:** Users can build an initial squad, make captain/lineup edits without spending transfers, execute idempotent player swaps, and inspect locked/carried-forward rounds.
+The public `/fantasy-invite` route accepts a code or deep link. [Pending invite state](src/features/fantasy/pending-invite.ts) survives sign-in in memory. A structured `FANTASY_SQUAD_REQUIRED` response directs the user to the correct tournament’s squad editor. The first save resumes redemption. Success opens `/fantasy-group`.
 
----
-
-## Checkpoint 4: Fantasy Home Hub, Points Breakdown & Tournament Standings
-
-Replace the preview cards and sample standings in `home-screen.tsx` with live fantasy data.
-
-**Files:** `home-screen.tsx`, plus points-breakdown and standings components.
-
-**Work:**
-
-- **Hero & status:** display real `myStanding.rank`, `totalPoints`, current round deadline, and `pointsPending` / `recalculationPending` status indicators (auto-polling every 15s while pending).
-- **Points breakdown sheet** (`GET .../entry/points`): per-match totals and per-pick breakdown (`participated`, `basePoints`, `appliedMultiplier`, `effectivePoints`, and stat-rule breakdown, including VC fallback indicator).
-- **Tournament-wide leaderboard** (`GET .../fantasy/standings?page=1`): paginated standings with shared tie ranks and a pinned `myStanding` row.
-- Handle tournaments where fantasy is not open yet (404) gracefully without breaking spectator Matches.
-
-**Done when:** Home shows live rank, points, pending-scoring state, full match/player point breakdowns, and paginated tournament standings.
-
----
-
-## Checkpoint 5: Private Groups, Shareable Invites & Deep-Link Admission
-
-Wire the "Create league" / "Join with code" actions in `home-screen.tsx` and `leagues-screen.tsx`.
-
-**Files:** `leagues-screen.tsx`, new private-group detail/standings screen, invite modal/sheet, and a small Zustand store for pending invite tokens.
-
-**Work:**
-
-- **Group management:** create a private group (`POST .../fantasy/groups`) and list owned/joined groups (`GET .../fantasy/groups`) with member counts.
-- **Private group standings:** member-only paginated leaderboard (`GET .../groups/:groupId/standings`) with pinned `myStanding` and 403 handling for non-members.
-- **Invitations (creator only):** create (`POST .../invitations` with `maxUses`, `expiresAt`, optional email), share the one-time raw token via native Share/copy link, list (`GET .../invitations`), and revoke (`DELETE .../invitations/:invitationId`).
-- **Redemption & admission flow** (`POST /api/fantasy/invitations/redeem`): support both manual code paste and Expo Linking deep links. If the user isn't signed in or receives a 409 ("no squad yet"), store the pending token in memory/Zustand, route through sign-in or Squad Builder, and auto-redeem once the initial squad is saved.
-
-**Done when:** Users can create private groups, share/revoke invites, redeem links (including new-entry carry-through), and view identical tournament points ranked across multiple private groups.
+**Check** signed-out admission, an account change, missing squad, repeat redemption, revoked and expired links, email restrictions and full invitations. Joining a private league grants no organizer permissions.
