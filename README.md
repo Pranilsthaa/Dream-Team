@@ -33,6 +33,8 @@ After login or registration, [Workspace](src/screens/workspace/workspace-screen.
 | Spectators | `/match-scorecard` reads a public scorecard. The app route still requires sign-in. |
 | Organizers | `/leagues` manages organizer leagues. `/manage-matches` opens Match Centre with Overview, Teams, Schedule, Standings and Results. Fantasy setup is under `/manage-matches/fantasy`. Staff score through `/score-match`. |
 
+Fantasy and Matches use [native tabs](src/screens/main/dashboard-tabs.tsx) on Android and iOS. [Web](src/screens/main/dashboard-tabs.web.tsx) and the six-tab Match Centre use JavaScript tabs. JavaScript tabs mount on first visit. Matches shows its heading and filters while the schedule loads. Android stack screens use a short fade. Reduced motion disables stack animations.
+
 Expo Router entries live in `src/app/`, screen bodies in `src/screens/`, and domain logic in `src/features/`. Shared visual tokens live in [theme.ts](src/constants/theme.ts). The app uses bundled Barlow fonts, Lucide icons, Reanimated and a shared [True Sheet wrapper](src/components/bottom-sheet.tsx) for bottom sheets.
 
 ## Checks

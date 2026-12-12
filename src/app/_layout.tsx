@@ -12,6 +12,7 @@ import { SessionGate } from "@/components/session-gate";
 import { theme } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/providers/auth-provider";
 import { QueryProvider } from "@/providers/query-provider";
+import { useStackAnimation } from "@/screens/shared/use-stack-animation";
 
 SplashScreen.setOptions({
   fade: true,
@@ -58,12 +59,14 @@ const secondaryHeader = {
 };
 
 function AuthNavigator() {
+  const animation = useStackAnimation();
   const { session } = useAuth();
   if (session.status === "restoring" || session.status === "restore-error")
     return <SessionGate />;
   return (
     <Stack
       screenOptions={{
+        animation,
         headerShown: false,
         contentStyle: { backgroundColor: theme.colors.background },
       }}
@@ -93,12 +96,9 @@ function AuthNavigator() {
           options={{ ...secondaryHeader, title: "Private league" }}
         />
         <Stack.Screen name="account" />
-        <Stack.Screen name="workspace" />
+        <Stack.Screen name="workspace" options={{ animation: "none" }} />
         <Stack.Screen name="manage-matches" />
-        <Stack.Screen
-          name="tournament-team"
-          options={{ animation: "ios_from_right" }}
-        />
+        <Stack.Screen name="tournament-team" />
         <Stack.Screen name="score-match" />
         <Stack.Screen
           name="match-scorecard"

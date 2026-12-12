@@ -10,7 +10,7 @@ The signed-in dashboard has Fantasy (`/home`) and Matches (`/matches`) tabs. Bot
 
 ## 2. Schedule and results
 
-[Matches](src/screens/matches/matches-screen.tsx) reads `GET /api/tournaments/:tournamentId/schedule` through [usePublicSchedule](src/features/leagues/schedule.ts). The cache key includes tournament, filter and order. Pages start at 1 and load on demand. The server filters before pagination.
+[Matches](src/screens/matches/matches-screen.tsx) reads `GET /api/tournaments/:tournamentId/schedule` through [usePublicSchedule](src/features/leagues/schedule.ts). The cache key includes tournament, filter and order. Matches requests its first page when the tab gains focus. It reuses cached pages, refreshes stale data on focus and loads additional pages on demand. The server filters before pagination.
 
 | Filter | Contents | Order |
 | --- | --- | --- |

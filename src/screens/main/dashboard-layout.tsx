@@ -1,22 +1,17 @@
 import { theme } from "@/constants/theme";
 import { useLeagues } from "@/features/leagues/hooks";
 import { useAuth } from "@/providers/auth-provider";
-import { DashboardIcon, type IconName } from "@/screens/shared/icon";
 import { TournamentPicker } from "@/screens/shared/tournament-picker";
 import { router } from "expo-router";
-import { Tabs } from "expo-router/js-tabs";
 import { StatusBar } from "expo-status-bar";
 import { ClipboardList } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const tabs: { route: string; label: string; icon: IconName }[] = [
-  { route: "home", label: "Fantasy", icon: "home" },
-  { route: "matches", label: "Matches", icon: "matches" },
-];
+import { DashboardTabs } from "./dashboard-tabs";
 
 export function DashboardLayout() {
-  const { top, bottom } = useSafeAreaInsets();
+  const { top } = useSafeAreaInsets();
   const { session } = useAuth();
   const leagues = useLeagues();
   const managesLeague = leagues.data?.pages.some(
@@ -58,42 +53,7 @@ export function DashboardLayout() {
           </Pressable>
         </View>
         <TournamentPicker />
-        <Tabs
-          screenOptions={{
-            headerShown: false,
-            animation: "none",
-            sceneStyle: { backgroundColor: theme.colors.background },
-            tabBarActiveTintColor: theme.colors.accent,
-            tabBarInactiveTintColor: theme.colors.textMuted,
-            tabBarStyle: {
-              backgroundColor: theme.colors.deep,
-              height: 64 + bottom,
-              borderTopWidth: 1,
-              borderTopColor: theme.colors.border,
-            },
-            tabBarLabelStyle: { fontFamily: theme.fonts.label, fontSize: 13 },
-            tabBarItemStyle: { paddingTop: 4, paddingBottom: 5 },
-          }}
-        >
-          {tabs.map((tab) => (
-            <Tabs.Screen
-              key={tab.route}
-              name={tab.route}
-              options={{
-                title: tab.label,
-                tabBarIcon: ({ color }) => (
-                  <DashboardIcon
-                    name={tab.icon}
-                    color={
-                      typeof color === "string" ? color : theme.colors.footer
-                    }
-                    size={22}
-                  />
-                ),
-              }}
-            />
-          ))}
-        </Tabs>
+        <DashboardTabs />
       </View>
     </View>
   );

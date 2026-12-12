@@ -7,13 +7,15 @@ import {
 } from "@/features/leagues/schedule";
 import { matchResultLabel, oversLabel } from "@/features/leagues/scoring";
 import { useSpectatorTournament } from "@/features/leagues/spectator";
+import { useSpectatorSelection } from "@/features/leagues/spectator-selection";
 import { TournamentStart } from "@/screens/shared/tournament-picker";
 import { QueryState } from "@/screens/shared/query-state";
 import { dashboardStyles as shared } from "@/screens/shared/ui";
 import { Link, useIsFocused } from "expo-router";
+import { useMemo } from "react";
+import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
 import { CricketKit, kitColor } from "@/screens/fantasy/cricket-artwork";
 import { ChevronRight, MapPin } from "lucide-react-native";
-import { useSpectatorSelection } from "@/features/leagues/spectator-selection";
 import {
   Pressable,
   RefreshControl,
@@ -56,43 +58,58 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
     focused,
     filter === "upcoming" ? "asc" : "desc",
   );
-  const timeZone = query.data?.pages[0]?.timezone;
-  const dayFormat = new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone,
-  });
-  const timeFormat = new Intl.DateTimeFormat(undefined, {
-    timeStyle: "short",
-    timeZone,
-  });
-  const groups = new Map<string, Fixture[]>();
-  const seen = new Set<string>();
-  for (const page of query.data?.pages ?? []) {
-    for (const match of page.data) {
-      if (seen.has(match.id)) continue;
-      seen.add(match.id);
-      const day = dayFormat.format(new Date(match.date));
-      const fixtures = groups.get(day);
-      if (fixtures) fixtures.push(match);
-      else groups.set(day, [match]);
+  const pullRefresh = usePullRefresh(query.refetch);
+  const pages = query.data?.pages;
+  const days = useMemo(() => {
+    if (!pages) return [];
+    const timeZone = pages[0]?.timezone;
+    const dayFormat = new Intl.DateTimeFormat(undefined, {
+      weekday: "short",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone,
+    });
+    const timeFormat = new Intl.DateTimeFormat(undefined, {
+      timeStyle: "short",
+      timeZone,
+    });
+    const groups = new Map<string, Fixture[]>();
+    const seen = new Set<string>();
+    for (const page of pages) {
+      for (const match of page.data) {
+        if (seen.has(match.id)) continue;
+        seen.add(match.id);
+        const day = dayFormat.format(new Date(match.date));
+        const fixtures = groups.get(day);
+        if (fixtures) fixtures.push(match);
+        else groups.set(day, [match]);
+      }
     }
-  }
+
+    return Array.from(groups, ([day, fixtures]) => (
+      <View key={day} style={styles.list}>
+        <Text accessibilityRole="header" style={styles.day}>
+          {day}
+        </Text>
+        {fixtures.map((match) => (
+          <MatchCard
+            key={match.id}
+            match={match}
+            tournamentId={tournamentId}
+            time={timeFormat.format(new Date(match.date))}
+          />
+        ))}
+      </View>
+    ));
+  }, [pages, tournamentId]);
 
   return (
     <ScrollView
       style={shared.screen}
       contentContainerStyle={shared.scroll}
       refreshControl={
-        <RefreshControl
-          refreshing={query.isRefetching}
-          onRefresh={() => {
-            void query.refetch();
-          }}
-          tintColor={theme.colors.accent}
-        />
+        <RefreshControl {...pullRefresh} tintColor={theme.colors.accent} />
       }
     >
       <Text accessibilityRole="header" style={styles.heading}>
@@ -135,7 +152,7 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
           }}
         />
       ) : null}
-      {query.data && groups.size === 0 && !query.error ? (
+      {query.data && days.length === 0 && !query.error ? (
         <View style={styles.empty}>
           <Text accessibilityLiveRegion="polite" style={styles.emptyTitle}>
             {filter === "all"
@@ -156,21 +173,7 @@ function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
         </View>
       ) : null}
       <View style={styles.list}>
-        {Array.from(groups, ([day, fixtures]) => (
-          <View key={day} style={styles.list}>
-            <Text accessibilityRole="header" style={styles.day}>
-              {day}
-            </Text>
-            {fixtures.map((match) => (
-              <MatchCard
-                key={match.id}
-                match={match}
-                tournamentId={tournamentId}
-                time={timeFormat.format(new Date(match.date))}
-              />
-            ))}
-          </View>
-        ))}
+        {days}
         {query.hasNextPage ? (
           <ActionButton
             variant="secondary"

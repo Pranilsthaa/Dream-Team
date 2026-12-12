@@ -347,8 +347,9 @@ function LeagueTabsLayout({
   } = useSelectedTournament(league.id);
 
   const scheduleQuery = useStaffSchedule(league.id, tournament?.id ?? "");
-  const fixtures = scheduleQuery.data?.pages.flatMap((page) => page.data) ?? [];
-  const hasLiveMatch = fixtures.some((fixture) => fixture.status === "live");
+  const hasLiveMatch = scheduleQuery.data?.pages.some((page) =>
+    page.data.some((fixture) => fixture.status === "live"),
+  );
 
   const role = league.ownerId === userId ? "owner" : league.viewerRole;
   const canManage = role === "owner" || role === "admin";
@@ -414,12 +415,13 @@ function LeagueTabsLayout({
       ? "Loading tournaments…"
       : "No tournaments";
 
+  const { refetch: refetchTournaments } = tournamentsQuery;
   const contextValue: MatchCentreContextValue = {
     league,
     tournament,
     tournamentsLoading: tournamentsQuery.isFetching,
     tournamentsError: tournamentsQuery.error,
-    refetchTournaments: () => void tournamentsQuery.refetch(),
+    refetchTournaments,
     role,
     canManage,
     wide,
@@ -465,8 +467,10 @@ function LeagueTabsLayout({
         </View>
 
         <Tabs
+          backBehavior="initialRoute"
           screenOptions={{
             headerShown: false,
+            lazy: true,
             animation: "none",
             sceneStyle: { backgroundColor: theme.colors.background },
             tabBarActiveTintColor: theme.colors.accent,
