@@ -12,3 +12,8 @@
 -keep class com.facebook.react.turbomodule.** { *; }
 
 # Add any project specific keep options here:
+
+# Room creates WorkManager's database by calling this constructor reflectively.
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    public <init>();
+}
