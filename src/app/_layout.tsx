@@ -10,6 +10,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SessionGate } from "@/components/session-gate";
 import { theme } from "@/constants/theme";
+import { AppUpdates } from "@/features/updates/app-updates";
 import { AuthProvider, useAuth } from "@/providers/auth-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { useStackAnimation } from "@/screens/shared/use-stack-animation";
@@ -42,7 +43,9 @@ export default function RootLayout() {
             <AuthProvider>
               <StatusBar style="light" />
               <TrueSheetProvider>
-                <AuthNavigator />
+                <AppUpdates>
+                  <AuthNavigator />
+                </AppUpdates>
               </TrueSheetProvider>
             </AuthProvider>
           </QueryProvider>

@@ -9,6 +9,7 @@ import { ActionButton } from "@/components/action-button";
 import { HashLoader } from "@/components/hash-loader";
 import { theme } from "@/constants/theme";
 import { useLogoutMutation, useProfileQuery } from "@/features/auth/hooks";
+import { CheckForUpdates } from "@/features/updates/app-updates";
 import { useAuth } from "@/providers/auth-provider";
 
 export function AccountScreen() {
@@ -85,6 +86,7 @@ export function AccountScreen() {
         >
           Manage organizer leagues
         </ActionButton>
+        <CheckForUpdates />
         {message ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {message}
