@@ -25,12 +25,14 @@ jobs:
         run: |
           : "${EXPO_PUBLIC_API_URL:?Set the EXPO_PUBLIC_API_URL repository variable}"
           jq -e '
+            .releases | arrays | select(length > 0) |
+            last |
             (.versionName | strings | test("^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$")) and
             (.versionCode | numbers | . == floor and . >= 1 and . <= 2100000000) and
             (.changelog | strings | test("[^[:space:]]"))
           ' version.json > /dev/null
-          echo "TAG=v$(jq -r .versionName version.json)" >> "$GITHUB_ENV"
-          jq -r .changelog version.json > "$RUNNER_TEMP/notes.md"
+          echo "TAG=v$(jq -r '.releases[-1].versionName' version.json)" >> "$GITHUB_ENV"
+          jq -r '.releases[-1].changelog' version.json > "$RUNNER_TEMP/notes.md"
 
       - uses: actions/setup-node@v4
         with:

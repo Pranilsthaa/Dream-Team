@@ -81,7 +81,7 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
-def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../version.json'))
+def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../version.json')).releases.last()
 def localSigning = new Properties()
 def signingFile = rootProject.file('keystore.properties')
 if (signingFile.exists()) {
