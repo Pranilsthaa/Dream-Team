@@ -32,7 +32,7 @@ export function createApiClient(
   });
 
   client.interceptors.request.use(async (config) => {
-    if (!config.baseURL || !/^https?:\/\//i.test(config.baseURL)) {
+    if (!config.baseURL) {
       throw new ApiError(
         "Set EXPO_PUBLIC_API_URL to the API base URL before connecting.",
         0,
