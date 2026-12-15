@@ -8,121 +8,185 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { Alert, AppState, Modal, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  AppState,
+  Modal,
+  PermissionsAndroid,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
 import { findUpdate } from "./release";
 
+type Update = NonNullable<Awaited<ReturnType<typeof findUpdate>>> & {
+  state?: "downloading" | "paused" | "ready" | "failed";
+  percent?: number;
+};
+
 const updater = requireOptionalNativeModule<{
   version: string;
-  cancel(): void;
-  addListener(
-    name: "progress",
-    listener: (event: { percent: number }) => void,
-  ): { remove(): void };
+  addListener(name: "openUpdate", listener: () => void): { remove(): void };
+  cancel(): Promise<void>;
+  start(version: string, digest: string, size: number): Promise<void>;
+  status(): Promise<Update | null>;
   canInstall(): boolean;
   openSettings(): void;
-  install(version: string, digest: string): Promise<void>;
+  install(): Promise<void>;
 }>("DreamUpdates");
 
+const sixHours = 6 * 60 * 60 * 1000;
 const UpdateContext = createContext({ checking: false, check: () => {} });
 
 export function CheckForUpdates() {
   const { checking, check } = useContext(UpdateContext);
   if (!updater) return null;
   return (
-    <ActionButton variant="secondary" loading={checking} onPress={check}>
+    <ActionButton
+      variant="secondary"
+      loading={checking}
+      onPress={() => check()}
+    >
       {`Check for updates · v${updater.version}`}
     </ActionButton>
   );
 }
 
 export function AppUpdates({ children }: PropsWithChildren) {
-  const [release, setRelease] =
-    useState<Awaited<ReturnType<typeof findUpdate>>>(null);
+  const [release, setRelease] = useState<Update | null>(null);
   const [checking, setChecking] = useState(false);
-  const [downloading, setDownloading] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [active, setActive] = useState(AppState.currentState === "active");
   const [permission, setPermission] = useState(false);
   const [error, setError] = useState("");
-  const started = useRef(false);
+  const lastCheck = useRef(0);
+  const dismissed = useRef<Update["state"]>(undefined);
+  const inFlight = useRef(false);
+  const downloading =
+    release?.state === "downloading" || release?.state === "paused";
+  const ready = release?.state === "ready";
 
-  const check = useCallback(
-    async (manual = true) => {
-      if (!updater || checking || downloading) return;
+  const check = useCallback(async (manual = true) => {
+    if (!updater || inFlight.current) return;
+    inFlight.current = true;
+    try {
+      const saved = await updater.status();
+      if (
+        !manual &&
+        saved &&
+        (dismissed.current === saved.state ||
+          (dismissed.current === "downloading" && saved.state === "paused"))
+      )
+        return;
+      if (
+        !saved &&
+        !manual &&
+        (__DEV__ || Date.now() - lastCheck.current < sixHours)
+      )
+        return;
       setChecking(true);
-      try {
-        const update = await findUpdate(updater.version);
-        if (update) {
-          setError("");
-          setPermission(updater.canInstall());
-          setRelease(update);
-        } else if (manual) {
-          Alert.alert("You’re up to date", `Dream-Team v${updater.version}`);
-        }
-      } catch {
-        if (manual)
-          Alert.alert("Couldn’t check for updates", "Please try again later.");
-      } finally {
-        setChecking(false);
+      const update = saved ?? (await findUpdate(updater.version));
+      if (!saved) lastCheck.current = Date.now();
+      if (update) {
+        dismissed.current = undefined;
+        setError("");
+        setPermission(updater.canInstall());
+        setRelease(update);
+      } else if (manual) {
+        Alert.alert("You’re up to date", `Dream-Team v${updater.version}`);
       }
-    },
-    [checking, downloading],
-  );
+    } catch {
+      if (manual)
+        Alert.alert("Couldn’t check for updates", "Please try again later.");
+    } finally {
+      setChecking(false);
+      inFlight.current = false;
+    }
+  }, []);
 
   useEffect(() => {
-    if (started.current || __DEV__) return;
-    started.current = true;
-    void check(false);
+    const frame = requestAnimationFrame(() => void check(false));
+    const notification = updater?.addListener(
+      "openUpdate",
+      () => void check(true),
+    );
+    const subscription = AppState.addEventListener("change", (state) => {
+      setActive(state === "active");
+      if (state !== "active" || !updater) return;
+      setPermission(updater.canInstall());
+      void check(false);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      notification?.remove();
+      subscription.remove();
+    };
   }, [check]);
 
   useEffect(() => {
-    if (!release || !updater) return;
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") setPermission(updater.canInstall());
-    });
-    return () => subscription.remove();
-  }, [release]);
+    if (!active || !downloading || busy || !updater) return;
+    let stopped = false;
+    const timer = setInterval(async () => {
+      try {
+        const task = await updater.status();
+        if (!stopped) setRelease(task);
+      } catch {
+        // DownloadManager keeps running if a status query fails.
+      }
+    }, 1000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [active, downloading, busy]);
 
-  function dismiss() {
-    if (downloading) updater?.cancel();
-    setRelease(null);
-  }
-
-  async function install() {
-    if (!release || !updater || downloading) return;
+  async function act(cancel = false) {
+    if (!release || !updater || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
     setError("");
     try {
-      if (!updater.canInstall()) {
+      if (cancel) {
+        if (ready) dismissed.current = "ready";
+        if (downloading || release.state === "failed") await updater.cancel();
+        setRelease(null);
+      } else if (!updater.canInstall()) {
         setPermission(false);
         updater.openSettings();
-        return;
+      } else if (ready) {
+        await updater.install();
+        dismissed.current = "ready";
+        setRelease(null);
+      } else {
+        if (Platform.OS === "android" && Platform.Version >= 33) {
+          await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+          ).catch(() => null);
+        }
+        await updater.start(release.version, release.digest, release.size);
+        setRelease(await updater.status());
       }
-      setProgress(0);
-      setDownloading(true);
-      const listener = updater.addListener("progress", ({ percent }) =>
-        setProgress(percent),
-      );
-      try {
-        await updater.install(release.version, release.digest);
-      } finally {
-        listener.remove();
-      }
-      setRelease(null);
     } catch {
-      setError(
-        "Couldn’t start the update. Check your connection and free space, then try again.",
-      );
+      if (ready && !cancel) {
+        setRelease({ ...release, state: undefined });
+        setError(
+          "Couldn’t verify or install this update. Try downloading it again.",
+        );
+      } else {
+        setError("Couldn’t update the download. Please try again.");
+      }
     } finally {
-      setDownloading(false);
+      setBusy(false);
+      inFlight.current = false;
     }
   }
 
   return (
-    <UpdateContext.Provider
-      value={{ checking: checking || downloading, check }}
-    >
+    <UpdateContext.Provider value={{ checking, check }}>
       {children}
       {release && (
         <Modal
@@ -138,25 +202,50 @@ export function AppUpdates({ children }: PropsWithChildren) {
                 Update Dream-Team
               </Text>
               <Text style={styles.body}>
-                {downloading
-                  ? `Downloading v${release.version} · ${progress}%`
-                  : `Version ${release.version} is available (${release.size} MB).`}
+                {ready
+                  ? `Version ${release.version} is ready to install.`
+                  : release.state === "paused"
+                    ? "Download paused. Android will retry automatically."
+                    : downloading
+                      ? `Downloading v${release.version} · ${release.percent}%`
+                      : `Version ${release.version} is available (${release.size} MB).`}
               </Text>
-              {!permission && (
+              {!permission && !downloading && (
                 <Text style={styles.body}>
                   In Android settings, turn on “Allow from this source” for
-                  Dream-Team. Then return here to download the update.
+                  Dream-Team. Then return here to continue.
                 </Text>
               )}
-              {error && (
+              {(error || release.state === "failed") && (
                 <Text accessibilityRole="alert" style={styles.error}>
-                  {error}
+                  {error ||
+                    "Download failed. Check your connection and free space, then try again."}
                 </Text>
               )}
-              <ActionButton loading={downloading} onPress={install}>
-                {permission ? "Download and install" : "Open settings"}
-              </ActionButton>
-              <ActionButton variant="secondary" onPress={dismiss}>
+              {downloading ? (
+                <ActionButton
+                  disabled={busy}
+                  onPress={() => {
+                    dismissed.current = "downloading";
+                    setRelease(null);
+                  }}
+                >
+                  Continue in background
+                </ActionButton>
+              ) : (
+                <ActionButton loading={busy} onPress={() => void act()}>
+                  {!permission
+                    ? "Open settings"
+                    : ready
+                      ? "Verify and install"
+                      : "Download update"}
+                </ActionButton>
+              )}
+              <ActionButton
+                variant="secondary"
+                disabled={busy}
+                onPress={() => void act(true)}
+              >
                 {downloading ? "Cancel download" : "Later"}
               </ActionButton>
             </View>
