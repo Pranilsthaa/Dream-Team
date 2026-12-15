@@ -1,0 +1,80 @@
+name: Build and publish Android release
+
+on:
+  push:
+    branches: [main]
+    paths: [version.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Read release details
+        run: |
+          : "${EXPO_PUBLIC_API_URL:?Set the EXPO_PUBLIC_API_URL repository variable}"
+          jq -e '
+            (.versionName | strings | test("^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$")) and
+            (.versionCode | numbers | . == floor and . >= 1 and . <= 2100000000) and
+            (.changelog | strings | test("[^[:space:]]"))
+          ' version.json > /dev/null
+          echo "TAG=v$(jq -r .versionName version.json)" >> "$GITHUB_ENV"
+          jq -r .changelog version.json > "$RUNNER_TEMP/notes.md"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.15
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: bun install --frozen-lockfile
+        env:
+          NODE_ENV: development
+
+      - name: Build signed APK
+        working-directory: android
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+        run: |
+          : "${RELEASE_KEYSTORE_BASE64:?Missing release keystore}"
+          : "${RELEASE_STORE_PASSWORD:?Missing keystore password}"
+          : "${RELEASE_KEY_ALIAS:?Missing key alias}"
+          : "${RELEASE_KEY_PASSWORD:?Missing key password}"
+          trap 'rm -f "$RELEASE_KEYSTORE_PATH"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE_PATH"
+          unset RELEASE_KEYSTORE_BASE64
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Dream-Team-$TAG.apk"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$TAG" == *-beta.* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$TAG" "$RUNNER_TEMP/Dream-Team-$TAG.apk" \
+            --target "$GITHUB_SHA" --title "Dream-Team $TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
