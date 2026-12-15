@@ -9,6 +9,11 @@
       "versionName": "1.0.1",
       "versionCode": 2,
       "changelog": "Install this release manually if you're using v1.0.0. After that, you can update Dream-Team from the app.\n\n- Get notified when a new version is available, even when the app is closed.\n- Check for updates anytime from My account.\n- Keep using your phone while the update downloads. Tap the notification when it's ready to install."
+    },
+    {
+      "versionName": "1.0.2",
+      "versionCode": 3,
+      "changelog": "Fixed a crash that prevented Dream-Team from opening in v1.0.1.\n\nIf you’re on v1.0.0 or v1.0.1, download the APK below and install it over your current app. You don’t need to uninstall Dream-Team.\n\nFor future updates, you can turn on notifications or go to My account and tap Check for updates."
     }
   ]
 }
