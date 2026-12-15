@@ -87,21 +87,27 @@ class DownloadReceiver : BroadcastReceiver() {
     val download = UpdateDownload(context)
     val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
     if (id < 0 || id != download.id || download.status()?.get("state") != "ready") return
-    val manager = context.getSystemService(NotificationManager::class.java)
-    if (!manager.areNotificationsEnabled()) return
-    if (Build.VERSION.SDK_INT >= 26) {
-      manager.createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT))
-    }
-    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-    launch.putExtra("dreamUpdateReady", true)
-    val open = PendingIntent.getActivity(context, NOTIFICATION, launch, PendingIntent.FLAG_IMMUTABLE)
-    val notification = NotificationCompat.Builder(context, CHANNEL)
-      .setSmallIcon(android.R.drawable.stat_sys_download_done)
-      .setContentTitle("Dream-Team v${download.version} downloaded")
-      .setContentText("Tap to verify and install the update.")
-      .setContentIntent(open)
-      .setAutoCancel(true)
-      .build()
-    manager.notify(NOTIFICATION, notification)
+    showUpdateNotification(context, download.version ?: return, downloaded = true)
   }
+}
+
+internal fun showUpdateNotification(context: Context, version: String, downloaded: Boolean): Boolean {
+  val manager = context.getSystemService(NotificationManager::class.java)
+  if (!manager.areNotificationsEnabled()) return false
+  if (Build.VERSION.SDK_INT >= 26) {
+    manager.createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT))
+    if (manager.getNotificationChannel(CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) return false
+  }
+  val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return false
+  launch.putExtra("dreamUpdateReady", true)
+  val open = PendingIntent.getActivity(context, NOTIFICATION, launch, PendingIntent.FLAG_IMMUTABLE)
+  val notification = NotificationCompat.Builder(context, CHANNEL)
+    .setSmallIcon(if (downloaded) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_sys_download)
+    .setContentTitle(if (downloaded) "Dream-Team v$version downloaded" else "Dream-Team v$version is available")
+    .setContentText(if (downloaded) "Tap to verify and install the update." else "Tap to view the update.")
+    .setContentIntent(open)
+    .setAutoCancel(true)
+    .build()
+  manager.notify(NOTIFICATION, notification)
+  return true
 }

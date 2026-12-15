@@ -1,6 +1,8 @@
 package expo.modules.dreamupdates
 
 import android.content.Intent
+import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -26,6 +28,20 @@ class DreamUpdatesModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("DreamUpdates")
     Events("openUpdate")
+    OnCreate {
+      if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) {
+        ReleaseCheckWorker.schedule(context)
+      }
+    }
+    Function("shouldAskForNotifications") {
+      val prefs = context.getSharedPreferences("release-check", Context.MODE_PRIVATE)
+      val ask = !prefs.getBoolean("asked", false)
+      if (ask) prefs.edit().putBoolean("asked", true).apply()
+      ask
+    }
+    AsyncFunction("findUpdate") Coroutine { ->
+      withContext(Dispatchers.IO) { latestRelease(context) }
+    }
     OnNewIntent { intent ->
       if (intent.getBooleanExtra("dreamUpdateReady", false)) sendEvent("openUpdate", emptyMap<String, Any>())
     }

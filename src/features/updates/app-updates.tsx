@@ -21,15 +21,19 @@ import {
 
 import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
-import { findUpdate } from "./release";
 
-type Update = NonNullable<Awaited<ReturnType<typeof findUpdate>>> & {
+type Update = {
+  version: string;
+  digest: string;
+  size: number;
   state?: "downloading" | "paused" | "ready" | "failed";
   percent?: number;
 };
 
 const updater = requireOptionalNativeModule<{
   version: string;
+  findUpdate(): Promise<Update | null>;
+  shouldAskForNotifications(): boolean;
   addListener(name: "openUpdate", listener: () => void): { remove(): void };
   cancel(): Promise<void>;
   start(version: string, digest: string, size: number): Promise<void>;
@@ -89,7 +93,7 @@ export function AppUpdates({ children }: PropsWithChildren) {
       )
         return;
       setChecking(true);
-      const update = saved ?? (await findUpdate(updater.version));
+      const update = saved ?? (await updater.findUpdate());
       if (!saved) lastCheck.current = Date.now();
       if (update) {
         dismissed.current = undefined;
@@ -109,7 +113,19 @@ export function AppUpdates({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => void check(false));
+    const frame = requestAnimationFrame(() => {
+      void check(false);
+      if (
+        !__DEV__ &&
+        Platform.OS === "android" &&
+        Platform.Version >= 33 &&
+        updater?.shouldAskForNotifications()
+      ) {
+        void PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+        ).catch(() => null);
+      }
+    });
     const notification = updater?.addListener(
       "openUpdate",
       () => void check(true),
@@ -162,11 +178,6 @@ export function AppUpdates({ children }: PropsWithChildren) {
         dismissed.current = "ready";
         setRelease(null);
       } else {
-        if (Platform.OS === "android" && Platform.Version >= 33) {
-          await PermissionsAndroid.request(
-            PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-          ).catch(() => null);
-        }
         await updater.start(release.version, release.digest, release.size);
         setRelease(await updater.status());
       }
