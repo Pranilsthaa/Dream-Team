@@ -10,6 +10,7 @@ import { type useFantasyEntry, useSaveFantasySquad } from "@/features/fantasy/ho
 import { changeLineup } from "@/features/fantasy/lineup";
 import type { FantasyMatchPoints, FantasyOverview } from "@/features/fantasy/types";
 import type { Fixture } from "@/features/leagues/schedule";
+import { toast } from "@/lib/sonner";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { dashboardStyles as shared } from "@/screens/shared/ui";
 
@@ -78,6 +79,12 @@ export function FixtureGround({
       });
       setError("");
       close();
+      toast.success(
+        change.kind === "substitute"
+          ? "Substitution saved."
+          : `${saved.playerName} is now ${change.kind === "captain" ? "captain" : "vice-captain"}.`,
+        { id: "lineup-saved" },
+      );
     } catch (cause) {
       if (!isConflict(cause)) await entry.refetch();
       close();

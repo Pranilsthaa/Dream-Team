@@ -14,8 +14,6 @@ import {
 import {
   createContext,
   useContext,
-  useEffect,
-  useRef,
   useState,
   type ComponentRef,
   type ComponentType,
@@ -60,7 +58,6 @@ import {
   LivePulseDot,
   PageHeader,
   RoleBadge,
-  ToastBanner,
 } from "./match-centre-ui";
 import { SetupForm, type SetupAction } from "./setup-form";
 
@@ -81,28 +78,6 @@ const tabs: TabDefinition[] = [
   { route: "results", label: "Results", Icon: Trophy },
   { route: "fantasy", label: "Setup", Icon: Settings2 },
 ];
-
-const SAVED_TOASTS: Record<string, string> = {
-  "Publish schedule": "Schedule published",
-  "Mark match live": "Match is live",
-  "Cancel match": "Match cancelled",
-  "Delete fixture": "Fixture deleted",
-  "Create team": "Team added",
-  "Edit team": "Team updated",
-  "Enroll team": "Team enrolled",
-  "Remove tournament team": "Team removed from tournament",
-  "Create player": "Player added",
-  "Edit player": "Player updated",
-  "Register player": "Player assigned",
-  "Change tournament assignment": "Player assigned",
-  "Remove player registration": "Registration removed",
-};
-
-function savedToastFor(editor: EditorState): string {
-  if ("title" in editor) return SAVED_TOASTS[editor.title] ?? "Changes saved";
-  if (editor.kind === "lineup") return "Lineups confirmed";
-  return editor.fixture ? "Fixture updated" : "Fixture created";
-}
 
 function getEditorTitle(editor: EditorState | null): string {
   if (!editor) return "";
@@ -155,7 +130,6 @@ type MatchCentreContextValue = {
   wide: boolean;
   openEditor: (editor: EditorState) => void;
   openCreateTournament: () => void;
-  showToast: (message: string) => void;
 };
 
 const MatchCentreContext = createContext<MatchCentreContextValue | null>(null);
@@ -356,24 +330,6 @@ function LeagueTabsLayout({
 
   const [shellSheet, setShellSheet] = useState<ShellSheet>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-    };
-  }, []);
-
-  const showToast = (message: string) => {
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToast(message);
-    toastTimer.current = setTimeout(() => {
-      toastTimer.current = null;
-      setToast(null);
-    }, 2400);
-  };
-
   const handleOpenContext = () => {
     setEditor(null);
     setShellSheet("context");
@@ -427,7 +383,6 @@ function LeagueTabsLayout({
     wide,
     openEditor: handleOpenEditor,
     openCreateTournament: handleOpenCreateTournament,
-    showToast,
   };
 
   return (
@@ -615,10 +570,7 @@ function LeagueTabsLayout({
           ) : shellSheet === "create-tournament" ? (
             <LeagueForm
               editor={{ kind: "tournament", leagueId: league.id }}
-              onDone={() => {
-                setShellSheet(null);
-                showToast("Tournament created");
-              }}
+              onDone={() => setShellSheet(null)}
             />
           ) : null}
         </BottomSheet>
@@ -636,32 +588,19 @@ function LeagueTabsLayout({
               <SetupForm
                 key={editor.path + editor.title}
                 action={editor}
-                onSaved={() => {
-                  const currentEditor = editor;
-                  setEditor((current) =>
-                    current === currentEditor ? null : current,
-                  );
-                  showToast(savedToastFor(currentEditor));
-                }}
+                onSaved={() => setEditor((current) => current === editor ? null : current)}
               />
             ) : (
               <FixtureSetup
                 key={editor.kind + editor.fixture?.id}
                 tournament={tournament}
                 editor={editor}
-                onSaved={() => {
-                  const currentEditor = editor;
-                  setEditor((current) =>
-                    current === currentEditor ? null : current,
-                  );
-                  showToast(savedToastFor(currentEditor));
-                }}
+                onSaved={() => setEditor((current) => current === editor ? null : current)}
               />
             )
           ) : null}
         </BottomSheet>
 
-        <ToastBanner message={toast} bottomOffset={92} />
       </View>
     </MatchCentreContext.Provider>
   );

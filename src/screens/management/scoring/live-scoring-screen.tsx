@@ -1,4 +1,4 @@
-import SegmentedControl from "@expo/ui/community/segmented-control";
+import { SegmentedControl } from "@expo/ui/community/segmented-control";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, CircleDot } from "lucide-react-native";
@@ -30,6 +30,7 @@ import {
 } from "@/features/leagues/scoring-simulation";
 import { syncOfflineScoring } from "@/features/leagues/sync-offline-scoring";
 import { ApiError } from "@/lib/api/api-error";
+import { toast } from "@/lib/sonner";
 import { useAuth } from "@/providers/auth-provider";
 import { QueryState } from "@/screens/shared/query-state";
 import { ScorecardDetails } from "@/screens/shared/scorecard-details";
@@ -193,7 +194,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
               ? error.message
               : "Could not save this action offline.";
           if (editor) setFormError(message);
-          else setNotice(message);
+          else toast.error(message);
         }
         return;
       }
@@ -208,7 +209,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
         if (error instanceof ApiError && error.status === 400) {
           const message = error.message;
           if (editor) setFormError(message);
-          setNotice(message);
+          else toast.error(message);
           return;
         }
         setDraft(null);
@@ -252,7 +253,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
         }
         offline.save({ base: card, actions: [], pendingCount: 0 });
       } catch (error) {
-        setNotice(
+        toast.error(
           error instanceof Error
             ? error.message
             : "Could not start offline scoring.",
@@ -271,7 +272,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       else
         setNotice("Connect to refresh the scorecard before switching online.");
     } catch (error) {
-      setNotice(
+      toast.error(
         error instanceof Error ? error.message : "Could not switch online.",
       );
     } finally {
@@ -298,7 +299,7 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       if (latest.isSuccess && latest.data && latest.data.version >= version) {
         offline.save({ base: latest.data, actions: [], pendingCount: 0 });
       }
-      setNotice("Offline actions synced.");
+      toast.success("Offline actions synced.");
       void client.invalidateQueries({
         queryKey: ["staff-schedule"],
         refetchType: "none",
@@ -356,12 +357,8 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       setMinimumVersion(version);
       const refreshed = await reload(version);
       setNeedsReview(!refreshed);
-      setNotice(
-        `Simulation synced. ${plan.actions.length} actions saved.` +
-          (refreshed
-            ? ""
-            : " Refresh and review the scorecard before scoring again."),
-      );
+      if (refreshed) toast.success("Simulation synced.");
+      else setNotice("Simulation synced. Refresh and review the scorecard before scoring again.");
     } catch (error) {
       setNeedsReview(true);
       const refreshed = await reload(plan.version);
@@ -401,12 +398,12 @@ function ScoringWorkspace({ path, params }: { path: string; params: Params }) {
       setMinimumVersion(result.version);
       const refreshed = await reload(result.version);
       setNeedsReview(!refreshed);
-      setNotice(
-        refreshed
-          ? "Official result published."
-          : "Result published. Refresh the scorecard to see it.",
-      );
-      if (refreshed) setView("card");
+      if (refreshed) {
+        setView("card");
+        toast.success("Official result published.");
+      } else {
+        setNotice("Result published. Refresh the scorecard to see it.");
+      }
     } catch (error) {
       setNeedsReview(true);
       if (error instanceof ApiError && error.status === 403)

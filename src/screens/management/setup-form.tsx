@@ -8,6 +8,7 @@ import { ActionButton } from "@/components/action-button";
 import { DateTimeField } from "@/components/date-time-field";
 import { theme } from "@/constants/theme";
 import { apiClient } from "@/lib/api/client";
+import { toast } from "@/lib/sonner";
 import { AuthField } from "@/screens/auth/auth-field";
 import { LeagueChips, dashboardStyles as shared } from "@/screens/shared/ui";
 
@@ -35,6 +36,25 @@ export type Field = {
   dateTime?: { displayTimezone: string };
   optional?: boolean;
   validate?: (value: string) => boolean | string;
+};
+
+const SAVED_TOASTS: Record<string, string> = {
+  "Publish schedule": "Schedule published",
+  "Mark match live": "Match is live",
+  "Cancel match": "Match cancelled",
+  "Delete fixture": "Fixture deleted",
+  "Create team": "Team added",
+  "Edit team": "Team updated",
+  "Enroll team": "Team enrolled",
+  "Remove tournament team": "Team removed from tournament",
+  "Create player": "Player added",
+  "Edit player": "Player updated",
+  "New fixture": "Fixture created",
+  "Edit fixture": "Fixture updated",
+  "Set lineups": "Lineups confirmed",
+  "Set tournament team": "Player assigned",
+  "Change tournament assignment": "Player assigned",
+  "Remove player registration": "Registration removed",
 };
 
 export function SetupForm({
@@ -93,6 +113,7 @@ export function SetupForm({
         ].includes(String(query.queryKey[0])),
     });
     onSaved();
+    toast.success(SAVED_TOASTS[action.title] ?? "Changes saved.");
   });
   const busy = form.formState.isSubmitting;
   const error = form.formState.errors.root?.message;

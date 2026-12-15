@@ -9,7 +9,6 @@ import {
   type PropsWithChildren,
 } from "react";
 import {
-  Alert,
   AppState,
   Modal,
   PermissionsAndroid,
@@ -21,6 +20,7 @@ import {
 
 import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
+import { toast } from "@/lib/sonner";
 
 type Update = {
   version: string;
@@ -101,11 +101,11 @@ export function AppUpdates({ children }: PropsWithChildren) {
         setPermission(updater.canInstall());
         setRelease(update);
       } else if (manual) {
-        Alert.alert("You’re up to date", `Dream-Team v${updater.version}`);
+        toast.info(`Dream-Team v${updater.version} is up to date.`);
       }
     } catch {
       if (manual)
-        Alert.alert("Couldn’t check for updates", "Please try again later.");
+        toast.error("Couldn’t check for updates. Please try again later.");
     } finally {
       setChecking(false);
       inFlight.current = false;

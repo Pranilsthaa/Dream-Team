@@ -7,6 +7,7 @@ import {
   type Tournament,
 } from "@/features/leagues/api";
 import { useLeagueSelection } from "@/features/leagues/hooks";
+import { toast } from "@/lib/sonner";
 import { AuthField } from "@/screens/auth/auth-field";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
@@ -80,6 +81,7 @@ export function LeagueForm({
     try {
       await mutation.mutateAsync(values);
       onDone();
+      toast.success(`${tournament ? "Tournament" : "League"} ${editor.value ? "updated" : "created"}`);
     } catch (error) {
       setError("root.server", {
         message:

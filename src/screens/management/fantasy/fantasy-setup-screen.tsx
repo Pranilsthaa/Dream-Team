@@ -16,6 +16,7 @@ import {
 import { fantasyKeys } from "@/features/fantasy/keys";
 import type { FantasyRuleSet, FantasySetup, ScoringRunStatus } from "@/features/fantasy/types";
 import type { Tournament } from "@/features/leagues/api";
+import { toast } from "@/lib/sonner";
 import { useAuth } from "@/providers/auth-provider";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
@@ -87,7 +88,6 @@ function SetupContent({
   canEdit: boolean;
   canDrain: boolean;
 }) {
-  const { showToast } = useMatchCentre();
   const { leagueId, id: tournamentId, timezone } = tournament;
   const [editor, setEditor] = useState<Editor | null>(null);
 
@@ -96,7 +96,7 @@ function SetupContent({
 
   function finish(message: string) {
     setEditor(null);
-    showToast(message);
+    toast.success(message);
   }
 
   const title = editor?.kind === "rules" ? "Scoring and squad rules" : "Open fantasy entries";
@@ -196,11 +196,21 @@ function ScoringQueue({ tournament, canDrain }: { tournament: Tournament; canDra
           onPress={() => void runs.refetch()}>Refresh queue</ActionButton>
       </View>
       {canDrain ? (
-        <ActionButton variant="secondary" loading={drain.isPending} onPress={() => drain.mutate()}>
+        <ActionButton
+          variant="secondary"
+          loading={drain.isPending}
+          onPress={() => drain.mutate(undefined, {
+            onSuccess: ({ processed, failed }) => {
+              if (failed) toast.error("Some scoring runs failed. Check the queue for details.");
+              else if (!processed) toast.info("No scoring runs are waiting.");
+              else toast.success("Scoring queue processed.");
+            },
+            onError: (error) => toast.error(error.message),
+          })}
+        >
           Process scoring queue
         </ActionButton>
       ) : null}
-      <FantasyFormError message={drain.error?.message} />
       {drain.data ? (
         <Text accessibilityLiveRegion="polite" style={shared.body}>
           {drain.data.processed} processed · {drain.data.completed} completed · {drain.data.failed} failed · {drain.data.superseded} superseded

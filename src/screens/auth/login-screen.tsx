@@ -21,6 +21,7 @@ import {
 import { supportsGoogle } from "@/features/auth/google";
 import { useSignInMutation } from "@/features/auth/hooks";
 import { ApiError } from "@/lib/api/api-error";
+import { toast } from "@/lib/sonner";
 import { useAuth } from "@/providers/auth-provider";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthField } from "./auth-field";
@@ -101,6 +102,7 @@ export function LoginScreen() {
               input: { email: values.email, password: values.password },
             },
       );
+      if (values && signup) toast.success("Account created.");
       if (values) resetField("password", { defaultValue: "" });
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
@@ -108,14 +110,16 @@ export function LoginScreen() {
         setClock(now);
         setRetryUntil(now + (error.retryAfterSeconds ?? 60) * 1000);
       }
+      const message = error instanceof Error ? error.message : "Could not sign in. Please try again.";
+      if (!(error instanceof ApiError) || error.kind !== "http" || error.status >= 500) {
+        toast.error(message);
+        return;
+      }
       setError("root.server", {
         type: "server",
-        message:
-          values && error instanceof ApiError && error.status === 401
-            ? "The email or password is incorrect. Please try again."
-            : error instanceof Error
-              ? error.message
-              : "Could not sign in. Please try again.",
+        message: values && error.status === 401
+          ? "The email or password is incorrect. Please try again."
+          : message,
       });
     } finally {
       mutation.reset();

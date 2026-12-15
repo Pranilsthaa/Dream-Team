@@ -293,38 +293,6 @@ export function LivePulseDot({ style }: { style?: ViewStyle }) {
   );
 }
 
-export function ToastBanner({
-  message,
-  bottomOffset = 28,
-}: {
-  message: string | null;
-  bottomOffset?: number;
-}) {
-  const reducedMotion = useReducedMotion();
-  const visible = Boolean(message);
-  return (
-    <View
-      pointerEvents="none"
-      style={[styles.toastAnchor, { bottom: bottomOffset }]}
-    >
-      <Animated.View
-        accessibilityLiveRegion="polite"
-        style={[
-          styles.toast,
-          {
-            opacity: visible ? 1 : 0,
-            transform: [{ translateY: visible ? 0 : 10 }],
-            transitionProperty: ["opacity", "transform"],
-            transitionDuration: reducedMotion ? 0 : 200,
-          },
-        ]}
-      >
-        {message ? <Text style={styles.toastText}>{message}</Text> : null}
-      </Animated.View>
-    </View>
-  );
-}
-
 export function EmptyCard({
   title,
   description,
@@ -538,29 +506,6 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     backgroundColor: colors.accent,
-  },
-  toastAnchor: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    alignItems: "center",
-    zIndex: 40,
-  },
-  toast: {
-    maxWidth: 460,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: colors.deep,
-    borderWidth: 2,
-    borderColor: colors.accent,
-  },
-  toastText: {
-    fontFamily: fonts.label,
-    fontSize: 14,
-    lineHeight: 18,
-    color: colors.accent,
-    textAlign: "center",
   },
   emptyCard: {
     alignItems: "center",

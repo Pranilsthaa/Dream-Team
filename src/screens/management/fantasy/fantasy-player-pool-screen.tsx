@@ -8,6 +8,7 @@ import { useFantasySetup, useUpdateFantasyPlayers } from "@/features/fantasy/hoo
 import type { FantasySetup } from "@/features/fantasy/types";
 import type { Tournament } from "@/features/leagues/api";
 import { tournamentPath, useSetupList, type Registration } from "@/features/leagues/match-setup";
+import { toast } from "@/lib/sonner";
 import { MatchCentreTabScroll, useMatchCentre } from "@/screens/management/match-centre-screen";
 import { NoticeBanner, StatusPill } from "@/screens/management/match-centre-ui";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
@@ -55,7 +56,6 @@ function PlayerPool({ tournament, setup, roster, canEdit }: {
   roster: ReturnType<typeof useSetupList<Registration>>;
   canEdit: boolean;
 }) {
-  const { showToast } = useMatchCentre();
   const [pageIndex, setPageIndex] = useState(0);
   const [editingPlayers, setEditingPlayers] = useState<Registration[]>();
   const savePlayers = useUpdateFantasyPlayers(tournament.leagueId, tournament.id);
@@ -120,7 +120,7 @@ function PlayerPool({ tournament, setup, roster, canEdit }: {
           <FantasyPricingForm players={editingPlayers} frozen={setup.isFrozen}
             onSave={savePlayers.mutateAsync} onSaved={() => {
               setEditingPlayers(undefined);
-              showToast("Player pool saved");
+              toast.success("Player pool saved");
             }} />
         ) : null}
       </BottomSheet>

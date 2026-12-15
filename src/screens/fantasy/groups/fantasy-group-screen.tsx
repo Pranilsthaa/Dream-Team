@@ -27,6 +27,7 @@ import {
 } from "@/features/fantasy/hooks";
 import { fantasyInvitePath, isFantasyId } from "@/features/fantasy/invite-link";
 import type { FantasyInvitation } from "@/features/fantasy/types";
+import { AppToaster, toast } from "@/lib/sonner";
 import { AuthField } from "@/screens/auth/auth-field";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 import { FantasyStandings } from "@/screens/fantasy/fantasy-standings";
@@ -237,7 +238,10 @@ function Invitations({
               loading={revoke.isPending}
               onPress={() =>
                 revoke.mutate(editor.invitation.id, {
-                  onSuccess: () => setEditor(null),
+                  onSuccess: () => {
+                    setEditor(null);
+                    toast.success("Invite revoked.");
+                  },
                 })
               }
             >
@@ -368,7 +372,8 @@ function ShareInvite({ token }: { token: string }) {
   async function copy() {
     try {
       if (await setStringAsync(link)) {
-        setStatus("Invite link copied.");
+        setStatus(undefined);
+        toast.success("Invite link copied.", { toasterId: "invite", id: "invite-copied" });
         return;
       }
     } catch {
@@ -378,6 +383,7 @@ function ShareInvite({ token }: { token: string }) {
   }
   async function share() {
     try {
+      setStatus(undefined);
       await Share.share(
         Platform.OS === "ios"
           ? { message: "Join my Dream-Team fantasy group.", url: link }
@@ -396,6 +402,7 @@ function ShareInvite({ token }: { token: string }) {
       <Text selectable style={shared.body}>
         {link}
       </Text>
+      <AppToaster id="invite" />
       <ActionButton onPress={() => void copy()}>Copy link</ActionButton>
       {Platform.OS !== "web" ? (
         <ActionButton variant="secondary" onPress={() => void share()}>

@@ -11,6 +11,7 @@ import { theme } from "@/constants/theme";
 import { supportsGoogle } from "@/features/auth/google";
 import { useLinkGoogleMutation, useLogoutMutation, useProfileQuery } from "@/features/auth/hooks";
 import { CheckForUpdates } from "@/features/updates/app-updates";
+import { toast } from "@/lib/sonner";
 import { useAuth } from "@/providers/auth-provider";
 
 export function AccountScreen() {
@@ -18,7 +19,6 @@ export function AccountScreen() {
   const profile = useProfileQuery();
   const linkGoogle = useLinkGoogleMutation();
   const logout = useLogoutMutation();
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const requestInFlight = useRef(false);
   const user = profile.data?.user ?? session.user;
@@ -97,11 +97,13 @@ export function AccountScreen() {
               loading={linkGoogle.isPending}
               disabled={busy}
               onPress={async () => {
-                setMessage("");
                 try {
-                  if (await linkGoogle.mutateAsync()) await profile.refetch();
+                  if (await linkGoogle.mutateAsync()) {
+                    toast.success("Google account linked.");
+                    await profile.refetch();
+                  }
                 } catch (error) {
-                  setMessage(error instanceof Error ? error.message : "Could not link Google.");
+                  toast.error(error instanceof Error ? error.message : "Could not link Google.");
                 } finally {
                   linkGoogle.reset();
                 }
@@ -112,11 +114,6 @@ export function AccountScreen() {
           )
         )}
         <CheckForUpdates />
-        {message ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {message}
-          </Text>
-        ) : null}
         <ActionButton
           variant="secondary"
           loading={busy}
@@ -125,11 +122,11 @@ export function AccountScreen() {
             if (requestInFlight.current) return;
             requestInFlight.current = true;
             setBusy(true);
-            setMessage("");
             try {
               await logout.mutateAsync();
+              toast.info("Signed out.");
             } catch (error) {
-              setMessage(
+              toast.error(
                 error instanceof Error
                   ? error.message
                   : "Could not sign out. Please try again.",

@@ -14,6 +14,7 @@ import {
   type useFantasyStandings,
 } from "@/features/fantasy/hooks";
 import type { FantasyGroup } from "@/features/fantasy/types";
+import { toast } from "@/lib/sonner";
 import { AuthField } from "@/screens/auth/auth-field";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
 
@@ -221,6 +222,7 @@ function CreateGroupForm({
     try {
       const group = await mutateAsync(name.trim());
       onSaved(group.id);
+      toast.success("Private league created.");
     } catch (error) {
       form.setError("root", {
         message:

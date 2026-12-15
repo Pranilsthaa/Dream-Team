@@ -19,6 +19,7 @@ import { ApiError } from "@/lib/api/api-error";
 import { useAuth } from "@/providers/auth-provider";
 import { AuthField } from "@/screens/auth/auth-field";
 import { draftPicks, makePoolPick, makeSquadDraft, reviewSquad, type SquadDraft } from "@/features/fantasy/squad-draft";
+import { toast } from "@/lib/sonner";
 import { FantasyPoolPicker, squadRoleLabel } from "./fantasy-squad-sheets";
 import { QueryState } from "@/screens/shared/query-state";
 import { usePullRefresh } from "@/screens/fantasy/use-pull-refresh";
@@ -28,7 +29,7 @@ import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
 import { fixtureOpponent, useEditableFixture } from "../editable-fixture";
 
 type Panel = { kind: "review" } | { kind: "player" | "pool" | "lineup"; index: number };
-type SaveFeedback = { message: string; resolution?: "reload" | "retry" };
+type SaveFeedback = { message: string; resolution: "reload" | "retry" };
 
 export function SquadScreen({ transfers = false }: { transfers?: boolean }) {
   const { tournamentId: target } = useLocalSearchParams<{ tournamentId?: string }>();
@@ -106,7 +107,6 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
   const [baseline, setBaseline] = useState(entry.data);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [feedback, setFeedback] = useState<SaveFeedback | null>(null);
-  const [saved, setSaved] = useState(false);
   const [retryInput, setRetryInput] = useState<SaveSquadInput>();
   const [reloading, setReloading] = useState(false);
   const submitting = useRef(false);
@@ -173,7 +173,6 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
         (previous ? previous === outgoing?.id : !outgoing && heldRole);
       if (previous || inherits) setValue(role, inherits ? incoming.id : null, { shouldDirty: true });
     }
-    setSaved(false);
     setFeedback(null);
     setPanel(null);
   }
@@ -190,7 +189,6 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
     if (getValues(other) === id) setValue(other, null, { shouldDirty: true });
     setValue(role, role === "viceCaptainId" && getValues(role) === id ? null : id, { shouldDirty: true });
     setFeedback(null);
-    setSaved(false);
     setPanel(null);
   }
 
@@ -205,20 +203,23 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
     if (submitting.current) return;
     submitting.current = true;
     setFeedback(null);
-    setSaved(false);
     setPanel(null);
     try {
       const result = await save.mutateAsync(input);
       setBaseline(result);
       reset(makeSquadDraft(ruleSet, result));
       setRetryInput(undefined);
-      setSaved(true);
+      toast.success(transfers ? "Transfers saved." : "Squad saved.");
       if (continueInviteAfterSquad(tournamentId, session.user?.id)) router.replace("/fantasy-invite");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save your squad.";
       const ambiguous = error instanceof ApiError && (error.kind === "network" || error.kind === "timeout" || error.status >= 500);
       setRetryInput(ambiguous ? input : undefined);
-      setFeedback({ message, resolution: ambiguous ? "retry" : isConflict(error) ? "reload" : undefined });
+      if (ambiguous || isConflict(error)) {
+        setFeedback({ message, resolution: ambiguous ? "retry" : "reload" });
+      } else {
+        toast.error(message);
+      }
     } finally {
       submitting.current = false;
     }
@@ -252,7 +253,6 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
       reset(makeSquadDraft(ruleSet, latestEntry.data), keepDraft ? { keepValues: true, keepDirty: true } : undefined);
       setRetryInput(undefined);
       setFeedback(null);
-      setSaved(false);
     } catch (error) {
       setFeedback((current) => ({
         message: error instanceof Error ? error.message : "Could not reload your squad.",
@@ -326,7 +326,7 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
               transfers ? null : <Text accessibilityRole="header" style={shared.cardTitle}>{authoritative.entryName}</Text>
             ) : (
               <AuthField control={control} name="entryName" label="Entry name" maxLength={100} editable={canEditDraft}
-                onEdit={() => { setSaved(false); setFeedback(null); }}
+                onEdit={() => setFeedback(null)}
                 rules={{ validate: (value) => (typeof value === "string" && !!value.trim()) || "Enter a name for your entry." }} />
             )}
 
@@ -406,7 +406,6 @@ function TournamentSquadEditor({ overview, overviewError, timezone, refreshOverv
           <ActionButton variant="secondary" loading={reloading} disabled={save.isPending}
             onPress={() => void reloadSavedSquad()}>Discard draft and load saved squad</ActionButton>
         ) : null}
-        {saved ? <Text accessibilityLiveRegion="polite" style={shared.body}>{transfers ? "Transfers saved." : "Squad saved."}</Text> : null}
       </ScrollView>
 
       {showTransferBar ? (

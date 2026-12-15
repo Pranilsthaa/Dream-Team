@@ -19,6 +19,11 @@
       "versionName": "1.0.3",
       "versionCode": 4,
       "changelog": "add native Google sign-in and account linking"
+    },
+    {
+      "versionName": "1.0.4",
+      "versionCode": 5,
+      "changelog": "add a proper toast message"
     }
   ]
 }

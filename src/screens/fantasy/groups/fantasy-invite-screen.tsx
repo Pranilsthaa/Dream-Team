@@ -9,6 +9,7 @@ import { useRedeemFantasyInvitation } from "@/features/fantasy/hooks";
 import { isFantasyId, readFantasyInvite } from "@/features/fantasy/invite-link";
 import { usePendingFantasyInvite, type PendingFantasyInvite } from "@/features/fantasy/pending-invite";
 import { ApiError } from "@/lib/api/api-error";
+import { toast } from "@/lib/sonner";
 import { useAuth } from "@/providers/auth-provider";
 import { AuthField } from "@/screens/auth/auth-field";
 import { Card, dashboardStyles as shared } from "@/screens/shared/ui";
@@ -56,6 +57,8 @@ export function FantasyInviteScreen() {
       const result = await mutateAsync(attempt.token);
       if (!isCurrent()) return;
       usePendingFantasyInvite.setState({ pending: null });
+      if (result.alreadyMember) toast.info("You’re already in this league.");
+      else toast.success("You joined the league.");
       router.replace({ pathname: "/fantasy-group", params: { tournamentId: result.tournamentId, groupId: result.groupId } });
     } catch (failure) {
       if (!isCurrent()) return;
@@ -63,6 +66,7 @@ export function FantasyInviteScreen() {
           && failure.details?.code === "FANTASY_SQUAD_REQUIRED" && isFantasyId(failure.details.tournamentId)) {
         const tournamentId = failure.details.tournamentId;
         usePendingFantasyInvite.setState({ pending: { ...attempt, squadTournamentId: tournamentId } });
+        toast.info("Save your squad to join this league.");
         router.replace({ pathname: "/squad", params: { tournamentId } });
         return;
       }
