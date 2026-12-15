@@ -20,6 +20,15 @@ export function createAuthApi(client: AxiosInstance, protectedClient: AxiosInsta
       return data;
     },
 
+    async google(idToken: string): Promise<AuthTokensResponse> {
+      const { data } = await client.post<AuthTokensResponse>('/auth/google', { idToken });
+      return data;
+    },
+
+    async linkGoogle(idToken: string): Promise<void> {
+      await protectedClient.post('/auth/google/link', { idToken });
+    },
+
     async login({ email, password }: LoginInput): Promise<AuthTokensResponse> {
       const { data } = await client.post<AuthTokensResponse>('/auth/login', {
         email: email.trim().toLowerCase(),

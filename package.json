@@ -7,6 +7,7 @@
     "@lodev09/react-native-true-sheet": "^4.1.0",
     "@radix-ui/react-dialog": "^1.3.1",
     "@radix-ui/react-presence": "^1.1.11",
+    "@stha_pranil/native-google-auth": "^0.1.2",
     "@tanstack/react-query": "^5.107.1",
     "axios": "^1.21.1",
     "expo": "~58.0.25",

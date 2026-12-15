@@ -23,7 +23,7 @@ This repository tracks the prebuilt `android/` project. There is no `ios/` proje
 
 ## Navigation
 
-After login or registration, [Workspace](src/screens/workspace/workspace-screen.tsx) resumes a pending invite first. Otherwise it opens Match Centre for accounts with managed leagues and Fantasy for everyone else. The avatar opens `/account` for profile and logout. Google login and password reset remain unavailable.
+After login or registration, [Workspace](src/screens/workspace/workspace-screen.tsx) resumes a pending invite first. Otherwise it opens Match Centre for accounts with managed leagues and Fantasy for everyone else. The avatar opens `/account` for profile and logout. Password reset remains unavailable.
 
 | Area | Routes and responsibilities |
 | --- | --- |
@@ -69,7 +69,21 @@ Copy `.env.example` to `.env.local` to configure `EXPO_PUBLIC_API_URL`, includin
 
 Requests time out after 15 seconds. Errors retain HTTP status, validation messages, and Retry-After seconds without retaining Axios request configuration or credentials. Queries retry transient failures once. Mutations do not retry automatically. The session controller serializes refresh and logout calls and saves each replacement refresh credential before publishing the session. Completed auth mutation state is reset to release credential variables.
 
-The API supports email login and username registration (3–30 lowercase letters, numbers, or underscores), with registration passwords of 8–128 characters. The API does not document phone login, Google sign-in, password reset, or a team-name field.
+The API supports email login and username registration (3–30 lowercase letters, numbers, or underscores), with registration passwords of 8–128 characters. The API does not document phone login, password reset, or a team-name field.
+
+## Google sign-in
+
+The Android app uses `@stha_pranil/native-google-auth`. To enable it, create a Web application client and Android clients in the same Google Cloud project. Use Android package `com.DreamTeamNep` and the SHA-1 of each signing certificate you use. Run `cd android && ./gradlew :app:signingReport` to find the fingerprints.
+
+Set the same public **Web application client ID** in all three places.
+
+- App environment file — `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`
+- GitHub Actions repository variable — `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`
+- Backend environment — `GOOGLE_WEB_CLIENT_ID`
+
+Keep client secrets out of the app. The placeholder leaves Google sign-in unavailable. Apply backend migration 0014, restart the backend, and rebuild the native app for release. For development, restart Metro after editing the environment. Expo Go and web cannot use the native Google account picker.
+
+New users can choose **Continue with Google**. Existing users sign in with their password once and select **My account → Link Google account** with the matching email.
 
 ## Authentication and native setup
 

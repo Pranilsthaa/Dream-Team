@@ -8,18 +8,20 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionButton } from "@/components/action-button";
 import { HashLoader } from "@/components/hash-loader";
 import { theme } from "@/constants/theme";
-import { useLogoutMutation, useProfileQuery } from "@/features/auth/hooks";
+import { supportsGoogle } from "@/features/auth/google";
+import { useLinkGoogleMutation, useLogoutMutation, useProfileQuery } from "@/features/auth/hooks";
 import { CheckForUpdates } from "@/features/updates/app-updates";
 import { useAuth } from "@/providers/auth-provider";
 
 export function AccountScreen() {
   const { session } = useAuth();
   const profile = useProfileQuery();
+  const linkGoogle = useLinkGoogleMutation();
   const logout = useLogoutMutation();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const requestInFlight = useRef(false);
-  const user = profile.data ?? session.user;
+  const user = profile.data?.user ?? session.user;
   if (!user) return null;
 
   return (
@@ -86,6 +88,29 @@ export function AccountScreen() {
         >
           Manage organizer leagues
         </ActionButton>
+        {supportsGoogle && profile.data && (
+          profile.data.googleLinked ? (
+            <Text style={styles.copy}>Google account linked</Text>
+          ) : (
+            <ActionButton
+              variant="secondary"
+              loading={linkGoogle.isPending}
+              disabled={busy}
+              onPress={async () => {
+                setMessage("");
+                try {
+                  if (await linkGoogle.mutateAsync()) await profile.refetch();
+                } catch (error) {
+                  setMessage(error instanceof Error ? error.message : "Could not link Google.");
+                } finally {
+                  linkGoogle.reset();
+                }
+              }}
+            >
+              Link Google account
+            </ActionButton>
+          )
+        )}
         <CheckForUpdates />
         {message ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -95,6 +120,7 @@ export function AccountScreen() {
         <ActionButton
           variant="secondary"
           loading={busy}
+          disabled={linkGoogle.isPending}
           onPress={async () => {
             if (requestInFlight.current) return;
             requestInFlight.current = true;

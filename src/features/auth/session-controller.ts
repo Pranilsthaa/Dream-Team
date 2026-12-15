@@ -115,6 +115,11 @@ export class SessionController {
   // Remove sign-in details from this device without calling server logout.
   clearSavedSignIn = () => this.exclusive(() => this.clear());
 
+  google = (idToken: string) => this.exclusive(async () => {
+    this.epoch++;
+    await this.accept(await this.api.google(idToken));
+  });
+
   // Sign in with an email and password, then save the session.
   login = (input: LoginInput) => this.exclusive(async () => {
     this.epoch++;
@@ -190,5 +195,5 @@ export class SessionController {
   });
 
   // Profile uses the same authenticated client and retry rules as every other API.
-  profile = async (signal?: AbortSignal): Promise<PublicUser> => (await this.api.me(signal)).user;
+  profile = (signal?: AbortSignal) => this.api.me(signal);
 }

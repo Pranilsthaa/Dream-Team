@@ -29,5 +29,6 @@ export type AuthTokensResponse = {
 };
 
 export type ProfileResponse = {
+  googleLinked: boolean;
   user: PublicUser;
 };

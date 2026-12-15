@@ -18,6 +18,7 @@ import {
   authFormResolver,
   type AuthFormValues,
 } from "@/features/auth/form";
+import { supportsGoogle } from "@/features/auth/google";
 import { useSignInMutation } from "@/features/auth/hooks";
 import { ApiError } from "@/lib/api/api-error";
 import { useAuth } from "@/providers/auth-provider";
@@ -56,6 +57,7 @@ export function LoginScreen() {
     shouldFocusError: false,
   });
   const busy = mutation.isPending;
+  const googleBusy = busy && mutation.variables?.mode === "google";
   const message = errors.root?.server?.message ?? notice;
 
   useEffect(() => {
@@ -79,11 +81,13 @@ export function LoginScreen() {
     setNotice("");
   }
 
-  async function onValid(values: AuthFormValues) {
+  async function signIn(values?: AuthFormValues) {
     Keyboard.dismiss();
     try {
       await mutation.mutateAsync(
-        signup
+        !values
+          ? { mode: "google" }
+          : signup
           ? {
               mode: "signup",
               input: {
@@ -97,7 +101,7 @@ export function LoginScreen() {
               input: { email: values.email, password: values.password },
             },
       );
-      resetField("password", { defaultValue: "" });
+      if (values) resetField("password", { defaultValue: "" });
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
         const now = Date.now();
@@ -107,7 +111,7 @@ export function LoginScreen() {
       setError("root.server", {
         type: "server",
         message:
-          error instanceof ApiError && error.status === 401
+          values && error instanceof ApiError && error.status === 401
             ? "The email or password is incorrect. Please try again."
             : error instanceof Error
               ? error.message
@@ -118,12 +122,13 @@ export function LoginScreen() {
     }
   }
 
-  async function submit() {
+  async function submit(google = false) {
     if (requestInFlight.current || cooldown > 0) return;
     requestInFlight.current = true;
     clearFeedback();
     try {
-      await handleSubmit(onValid, (validationErrors) => {
+      if (google) return await signIn();
+      await handleSubmit(signIn, (validationErrors) => {
         const first =
           signup && validationErrors.username
             ? "username"
@@ -240,7 +245,7 @@ export function LoginScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="go"
-                onSubmitEditing={submit}
+                onSubmitEditing={() => void submit()}
                 trailing={
                   <Pressable
                     accessibilityRole="button"
@@ -263,11 +268,11 @@ export function LoginScreen() {
               />
               <View style={styles.submit}>
                 <ActionButton
-                  onPress={submit}
-                  loading={busy}
-                  disabled={cooldown > 0}
+                  onPress={() => void submit()}
+                  loading={busy && !googleBusy}
+                  disabled={busy || cooldown > 0}
                 >
-                  {busy
+                  {busy && !googleBusy
                     ? signup
                       ? "Creating account…"
                       : "Signing in…"
@@ -278,6 +283,16 @@ export function LoginScreen() {
                         : "Enter the game"}
                 </ActionButton>
               </View>
+              {supportsGoogle && (
+                <ActionButton
+                  variant="secondary"
+                  onPress={() => void submit(true)}
+                  loading={googleBusy}
+                  disabled={busy || cooldown > 0}
+                >
+                  Continue with Google
+                </ActionButton>
+              )}
               {message ? (
                 <Animated.View
                   entering={reducedMotion ? undefined : noticeEntrance}

@@ -14,6 +14,11 @@
       "versionName": "1.0.2",
       "versionCode": 3,
       "changelog": "Fixed a crash that prevented Dream-Team from opening in v1.0.1.\n\nIf you’re on v1.0.0 or v1.0.1, download the APK below and install it over your current app. You don’t need to uninstall Dream-Team.\n\nFor future updates, you can turn on notifications or go to My account and tap Check for updates."
+    },
+    {
+      "versionName": "1.0.3",
+      "versionCode": 4,
+      "changelog": "add native Google sign-in and account linking"
     }
   ]
 }
