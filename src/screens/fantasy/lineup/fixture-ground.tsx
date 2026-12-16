@@ -1,20 +1,28 @@
 import { router } from "expo-router";
-import { useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { BackHandler, StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/action-button";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { theme } from "@/constants/theme";
-import { formatPoints, isConflict, isNotFound } from "@/features/fantasy/format";
-import { type useFantasyEntry, useSaveFantasySquad } from "@/features/fantasy/hooks";
-import { changeLineup } from "@/features/fantasy/lineup";
-import type { FantasyMatchPoints, FantasyOverview } from "@/features/fantasy/types";
+import { formatPoints, isNotFound } from "@/features/fantasy/format";
+import type { useFantasyEntry } from "@/features/fantasy/hooks";
+import type { LineupChange } from "@/features/fantasy/lineup";
+import type {
+  FantasyMatchPoints,
+  FantasyOverview,
+  SquadPick,
+} from "@/features/fantasy/types";
 import type { Fixture } from "@/features/leagues/schedule";
 import { toast } from "@/lib/sonner";
 import { FantasyQueryState } from "@/screens/fantasy/fantasy-query-state";
-import { dashboardStyles as shared } from "@/screens/shared/ui";
 
-import { CricketGround, LineupPlaceholder, PlayerIdentity, type GroundPlayer } from "../cricket-ground";
+import {
+  CricketGround,
+  LineupPlaceholder,
+  PlayerIdentity,
+  type GroundPlayer,
+} from "../cricket-ground";
 import { fixtureOpponent } from "../editable-fixture";
 
 export function FixtureGround({
@@ -23,8 +31,12 @@ export function FixtureGround({
   snapshot,
   entry,
   canEdit,
+  draft,
+  saving = false,
+  onChange,
   loadingMatch = false,
   onSelectPlayer,
+  showSwapTargets,
   fixture,
 }: {
   overview: FantasyOverview;
@@ -32,16 +44,24 @@ export function FixtureGround({
   snapshot?: FantasyMatchPoints;
   entry: ReturnType<typeof useFantasyEntry>;
   canEdit: boolean;
+  draft?: SquadPick[];
+  saving?: boolean;
+  onChange?: (player: SquadPick, change: LineupChange) => void;
   loadingMatch?: boolean;
   onSelectPlayer?: () => void;
+  showSwapTargets?: (fromStarter: boolean) => void;
   fixture?: Fixture;
 }) {
-  const save = useSaveFantasySquad(overview.tournamentId);
-  const [selection, select] = useState<{ id: string; version?: number }>();
-  const [swapping, setSwapping] = useState(false);
-  const [error, setError] = useState("");
-  const busy = useRef(false);
+  const [selected, select] = useState<{
+    draft?: SquadPick[];
+    id: string;
+    version?: number;
+    swapping?: boolean;
+  }>();
+  // Discarding a batch also ends any substitution still being picked.
+  const selection = selected?.draft === draft ? selected : undefined;
   const squad = entry.data;
+  const picks = draft ?? squad?.picks ?? [];
   const editable =
     canEdit && squad && !squad.isLocked && squad.matchId === matchId;
   const scores = new Map(
@@ -50,55 +70,63 @@ export function FixtureGround({
       pick.effectivePoints,
     ]),
   );
-  const players: GroundPlayer[] = (squad?.picks ?? []).map((pick) => ({
+  const players: GroundPlayer[] = picks.map((pick) => ({
     ...pick,
     points: scores.get(pick.tournamentPlayerId),
-    opponent: fixture ? (fixtureOpponent(fixture, pick.teamId) ?? null) : undefined,
+    opponent: fixture
+      ? (fixtureOpponent(fixture, pick.teamId) ?? null)
+      : undefined,
   }));
   const player = players.find((p) => p.tournamentPlayerId === selection?.id);
-  const saved = squad?.picks.find(
+  const selectedPick = picks.find(
     (p) => p.tournamentPlayerId === selection?.id,
   );
+  const swapSource = selection?.swapping && editable ? selectedPick : undefined;
   function close() {
     select(undefined);
-    setSwapping(false);
   }
-  async function apply(change: Parameters<typeof changeLineup>[2]) {
-    if (!matchId || !editable || !saved || busy.current) return;
-    if (squad.version !== selection?.version) {
-      close();
-      setError("The lineup changed. Review it and select the player again.");
+
+  useEffect(() => {
+    if (!swapSource) return;
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        close();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [swapSource]);
+
+  function selectPlayer(p: GroundPlayer) {
+    if (saving) return;
+    if (swapSource) {
+      if (p.tournamentPlayerId === swapSource.tournamentPlayerId) {
+        close();
+        return;
+      }
+      const partner = picks.find(
+        (pick) => pick.tournamentPlayerId === p.tournamentPlayerId,
+      );
+      if (partner && partner.isStarting !== swapSource.isStarting) {
+        apply({ kind: "substitute", partner });
+      }
       return;
     }
-    busy.current = true;
-    try {
-      await save.mutateAsync({
-        matchId,
-        expectedVersion: squad.version,
-        picks: changeLineup(squad.picks, saved, change),
-      });
-      setError("");
-      close();
-      toast.success(
-        change.kind === "substitute"
-          ? "Substitution saved."
-          : `${saved.playerName} is now ${change.kind === "captain" ? "captain" : "vice-captain"}.`,
-        { id: "lineup-saved" },
-      );
-    } catch (cause) {
-      if (!isConflict(cause)) await entry.refetch();
-      close();
-      setError(
-        isConflict(cause)
-          ? "The saved lineup or editable match changed. Review the team before trying again."
-          : cause instanceof Error
-            ? cause.message
-            : "Could not save the lineup. Review it before trying again.",
-      );
-    } finally {
-      busy.current = false;
-    }
+    onSelectPlayer?.();
+    select({ id: p.tournamentPlayerId, version: squad?.version, draft });
   }
+
+  function apply(change: LineupChange) {
+    if (!matchId || !editable || !selectedPick || saving) return;
+    close();
+    if (squad.version !== selection?.version) {
+      toast.error("The lineup changed. Review it and select the player again.");
+      return;
+    }
+    onChange?.(selectedPick, change);
+  }
+
   if (!players.length) {
     if (loadingMatch) return null;
     if (overview.hasEntry && entry.isLoading) {
@@ -138,32 +166,44 @@ export function FixtureGround({
   }
   return (
     <View style={styles.stack}>
+      {editable ? (
+        <Text style={styles.hint}>
+          {swapSource
+            ? "Tap a highlighted player. Captaincy stays with the starting spot."
+            : draft
+              ? "Unsaved changes. Keep editing or tap ✓ to save."
+              : "Tap a player to swap or change captaincy."}
+        </Text>
+      ) : null}
       <View
         pointerEvents={loadingMatch ? "none" : "auto"}
         accessibilityElementsHidden={loadingMatch}
-        importantForAccessibility={loadingMatch ? "no-hide-descendants" : "auto"}
+        importantForAccessibility={
+          loadingMatch ? "no-hide-descendants" : "auto"
+        }
       >
         <CricketGround
+          animateSwaps={canEdit}
           players={players}
-          onSelect={(p) => {
-            if (busy.current) return;
-            onSelectPlayer?.();
-            select({ id: p.tournamentPlayerId, version: squad?.version });
-            setSwapping(false);
-          }}
+          onSelect={selectPlayer}
+          swap={
+            swapSource
+              ? {
+                  source: swapSource,
+                  saving,
+                  cancel: close,
+                  showTargets: showSwapTargets,
+                }
+              : undefined
+          }
         />
       </View>
-      {error ? (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
       <BottomSheet
-        open={Boolean(player) && !loadingMatch}
+        open={Boolean(player) && !selection?.swapping && !loadingMatch}
         onClose={close}
-        title={swapping ? "Choose a substitute" : "Player details"}
+        title="Player details"
       >
-        {player && !swapping ? (
+        {player ? (
           <PlayerIdentity
             name={player.playerName}
             team={player.teamCode}
@@ -176,70 +216,50 @@ export function FixtureGround({
                   ? "Vice-captain"
                   : "",
               player.points === undefined
-                ? player.opponent ? `vs ${player.opponent}` : ""
+                ? player.opponent
+                  ? `vs ${player.opponent}`
+                  : ""
                 : formatPoints(player.points) + " match points",
             ]
               .filter(Boolean)
               .join(" · ")}
           />
         ) : null}
-        {player && editable && saved ? (
-          swapping ? (
-            <>
-              <Text style={shared.body}>
-                Swap with {player.playerName}. The incoming starter takes the
-                outgoing player’s captaincy, if any.
-              </Text>
-              {squad.picks
-                .filter((p) => p.isStarting !== saved.isStarting)
-                .map((p) => (
-                  <ActionButton
-                    key={p.tournamentPlayerId}
-                    variant="secondary"
-                    disabled={save.isPending}
-                    onPress={() =>
-                      void apply({ kind: "substitute", partner: p })
-                    }
-                  >
-                    {p.playerName}
-                  </ActionButton>
-                ))}
-            </>
-          ) : (
-            <>
-              {player.isStarting ? (
-                <>
-                  <ActionButton
-                    disabled={save.isPending || player.isCaptain}
-                    onPress={() => void apply({ kind: "captain" })}
-                  >
-                    Make captain
-                  </ActionButton>
-                  <ActionButton
-                    variant="secondary"
-                    disabled={
-                      save.isPending ||
-                      player.isViceCaptain ||
-                      (player.isCaptain &&
-                        !squad.picks.some((p) => p.isViceCaptain))
-                    }
-                    onPress={() => void apply({ kind: "vice" })}
-                  >
-                    Make vice-captain
-                  </ActionButton>
-                </>
-              ) : null}
-              {squad.picks.some((p) => p.isStarting !== saved.isStarting) ? (
+        {player && editable && selectedPick && selection ? (
+          <>
+            {player.isStarting ? (
+              <>
+                <ActionButton
+                  disabled={saving || player.isCaptain}
+                  onPress={() => apply({ kind: "captain" })}
+                >
+                  Make captain
+                </ActionButton>
                 <ActionButton
                   variant="secondary"
-                  disabled={save.isPending}
-                  onPress={() => setSwapping(true)}
+                  disabled={
+                    saving ||
+                    player.isViceCaptain ||
+                    (player.isCaptain && !picks.some((p) => p.isViceCaptain))
+                  }
+                  onPress={() => apply({ kind: "vice" })}
                 >
-                  Substitute
+                  Make vice-captain
                 </ActionButton>
-              ) : null}
-            </>
-          )
+              </>
+            ) : null}
+            {picks.some((p) => p.isStarting !== selectedPick.isStarting) ? (
+              <ActionButton
+                variant="secondary"
+                disabled={saving}
+                onPress={() => {
+                  select({ ...selection, swapping: true });
+                }}
+              >
+                Substitute
+              </ActionButton>
+            ) : null}
+          </>
         ) : null}
       </BottomSheet>
     </View>
@@ -248,5 +268,9 @@ export function FixtureGround({
 
 const styles = StyleSheet.create({
   stack: { gap: 8 },
-  error: { color: theme.colors.warning, fontFamily: theme.fonts.label },
+  hint: {
+    color: theme.colors.textMuted,
+    fontFamily: theme.fonts.body,
+    fontSize: 13,
+  },
 });
