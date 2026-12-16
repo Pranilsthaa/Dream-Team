@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type PropsWithChildren,
 } from "react";
 import {
@@ -21,6 +22,8 @@ import {
 import { ActionButton } from "@/components/action-button";
 import { theme } from "@/constants/theme";
 import { toast } from "@/lib/sonner";
+
+type CheckMode = "manual" | "automatic" | "retry";
 
 type Update = {
   version: string;
@@ -43,7 +46,8 @@ const updater = requireOptionalNativeModule<{
   install(): Promise<void>;
 }>("DreamUpdates");
 
-const sixHours = 6 * 60 * 60 * 1000;
+const resumeCooldownMs = 10 * 60 * 1000;
+const foregroundIntervalMs = 60 * 60 * 1000;
 const UpdateContext = createContext({ checking: false, check: () => {} });
 
 export function CheckForUpdates() {
@@ -60,22 +64,39 @@ export function CheckForUpdates() {
   );
 }
 
+function subscribeToAppState(onChange: () => void) {
+  const subscription = AppState.addEventListener("change", onChange);
+  return () => subscription.remove();
+}
+
+const isActive = () => AppState.currentState === "active";
+
 export function AppUpdates({ children }: PropsWithChildren) {
   const [release, setRelease] = useState<Update | null>(null);
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [active, setActive] = useState(AppState.currentState === "active");
+  const active = useSyncExternalStore(
+    subscribeToAppState,
+    isActive,
+    () => false,
+  );
+  const [retryPending, setRetryPending] = useState(false);
+  const [askingNotifications, setAskingNotifications] = useState(false);
   const [permission, setPermission] = useState(false);
   const [error, setError] = useState("");
-  const lastCheck = useRef(0);
+  // A fresh launch starts with no cooldown or dismissed version.
+  const lastCheck = useRef<number | null>(null);
+  const dismissedVersion = useRef<string | null>(null);
   const dismissed = useRef<Update["state"]>(undefined);
   const inFlight = useRef(false);
   const downloading =
     release?.state === "downloading" || release?.state === "paused";
   const ready = release?.state === "ready";
 
-  const check = useCallback(async (manual = true) => {
+  const check = useCallback(async (mode: CheckMode = "manual") => {
     if (!updater || inFlight.current) return;
+    const manual = mode === "manual";
+    setRetryPending(false);
     inFlight.current = true;
     try {
       const saved = await updater.status();
@@ -89,13 +110,16 @@ export function AppUpdates({ children }: PropsWithChildren) {
       if (
         !saved &&
         !manual &&
-        (__DEV__ || Date.now() - lastCheck.current < sixHours)
+        (__DEV__ ||
+          (lastCheck.current !== null &&
+            Date.now() - lastCheck.current < resumeCooldownMs))
       )
         return;
       setChecking(true);
       const update = saved ?? (await updater.findUpdate());
       if (!saved) lastCheck.current = Date.now();
       if (update) {
+        if (!manual && dismissedVersion.current === update.version) return;
         dismissed.current = undefined;
         setError("");
         setPermission(updater.canInstall());
@@ -103,9 +127,13 @@ export function AppUpdates({ children }: PropsWithChildren) {
       } else if (manual) {
         toast.info(`Dream-Team v${updater.version} is up to date.`);
       }
-    } catch {
-      if (manual)
-        toast.error("Couldn’t check for updates. Please try again later.");
+    } catch (cause) {
+      if (!manual) {
+        console.warn("Automatic update check failed", cause);
+        setRetryPending(mode === "automatic");
+        return;
+      }
+      toast.error("Couldn’t check for updates. Please try again later.");
     } finally {
       setChecking(false);
       inFlight.current = false;
@@ -113,35 +141,45 @@ export function AppUpdates({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
+    const notification = updater?.addListener("openUpdate", () => void check());
+    return () => notification?.remove();
+  }, [check]);
+
+  useEffect(() => {
+    if (!active || !retryPending) return;
+    const timer = setTimeout(() => void check("retry"), 5000);
+    return () => clearTimeout(timer);
+  }, [active, retryPending, check]);
+
+  useEffect(() => {
+    if (!active || !updater) return;
     const frame = requestAnimationFrame(() => {
-      void check(false);
+      setPermission(updater.canInstall());
       if (
         !__DEV__ &&
         Platform.OS === "android" &&
         Platform.Version >= 33 &&
-        updater?.shouldAskForNotifications()
+        updater.shouldAskForNotifications()
       ) {
+        // Fetch in parallel, but wait for the system prompt to close before showing the modal.
+        setAskingNotifications(true);
         void PermissionsAndroid.request(
           PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-        ).catch(() => null);
+        )
+          .catch(() => null)
+          .finally(() => setAskingNotifications(false));
       }
+      void check("automatic");
     });
-    const notification = updater?.addListener(
-      "openUpdate",
-      () => void check(true),
+    const timer = setInterval(
+      () => void check("automatic"),
+      foregroundIntervalMs,
     );
-    const subscription = AppState.addEventListener("change", (state) => {
-      setActive(state === "active");
-      if (state !== "active" || !updater) return;
-      setPermission(updater.canInstall());
-      void check(false);
-    });
     return () => {
       cancelAnimationFrame(frame);
-      notification?.remove();
-      subscription.remove();
+      clearInterval(timer);
     };
-  }, [check]);
+  }, [active, check]);
 
   useEffect(() => {
     if (!active || !downloading || busy || !updater) return;
@@ -167,8 +205,8 @@ export function AppUpdates({ children }: PropsWithChildren) {
     setError("");
     try {
       if (cancel) {
-        if (ready) dismissed.current = "ready";
         if (downloading || release.state === "failed") await updater.cancel();
+        if (!downloading) dismissedVersion.current = release.version;
         setRelease(null);
       } else if (!updater.canInstall()) {
         setPermission(false);
@@ -179,6 +217,7 @@ export function AppUpdates({ children }: PropsWithChildren) {
         setRelease(null);
       } else {
         await updater.start(release.version, release.digest, release.size);
+        dismissedVersion.current = null;
         setRelease(await updater.status());
       }
     } catch {
@@ -199,7 +238,7 @@ export function AppUpdates({ children }: PropsWithChildren) {
   return (
     <UpdateContext.Provider value={{ checking, check }}>
       {children}
-      {release && (
+      {active && !askingNotifications && release && (
         <Modal
           transparent
           animationType="fade"

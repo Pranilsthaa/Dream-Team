@@ -24,6 +24,11 @@
       "versionName": "1.0.4",
       "versionCode": 5,
       "changelog": "add a proper toast message"
+    },
+    {
+      "versionName": "1.0.5",
+      "versionCode": 6,
+      "changelog": "Added bulk substitutions and animated player swaps, improved squad performance, and made app update checks more reliable."
     }
   ]
 }
