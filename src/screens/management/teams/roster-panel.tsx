@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, ChevronDown, ChevronRight, Search, X } from "lucide-react-native";
-import { useEffect, useState, type ReactNode } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
 import { useController, useForm } from "react-hook-form";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -237,13 +237,12 @@ function LeaguePlayers({ tournament, canManage, onAction }: Props) {
       {(waitingForSearch ? [] : players).map((player) => {
         const expanded = expandedId === player.id;
         return (
-          <Card key={player.id} style={styles.item}>
-            <DirectoryRow
-              name={player.name}
-              detail={`${roleLabel(player.role)}${player.age ? ` · Age ${player.age}` : ""}`}
-              expanded={expanded}
-              onPress={() => setExpandedId(expanded ? null : player.id)}
-            />
+          <PlayerCard
+            key={player.id}
+            player={player}
+            expanded={expanded}
+            onExpand={setExpandedId}
+          >
             {expanded ? (
               <View style={styles.actions}>
                 {draft && enrolled.length ? (
@@ -263,7 +262,7 @@ function LeaguePlayers({ tournament, canManage, onAction }: Props) {
                 </ActionButton>
               </View>
             ) : null}
-          </Card>
+          </PlayerCard>
         );
       })}
       {waitingForSearch ? (
@@ -287,6 +286,30 @@ function LeaguePlayers({ tournament, canManage, onAction }: Props) {
     </View>
   );
 }
+
+const PlayerCard = memo(function PlayerCard({
+  player,
+  expanded,
+  onExpand,
+  children,
+}: {
+  player: Player;
+  expanded: boolean;
+  onExpand: (id: string | null) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Card style={styles.item}>
+      <DirectoryRow
+        name={player.name}
+        detail={`${roleLabel(player.role)}${player.age ? ` · Age ${player.age}` : ""}`}
+        expanded={expanded}
+        onPress={() => onExpand(expanded ? null : player.id)}
+      />
+      {children}
+    </Card>
+  );
+});
 
 function assignment(
   path: string,
